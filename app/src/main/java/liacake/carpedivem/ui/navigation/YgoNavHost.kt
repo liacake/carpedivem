@@ -1,18 +1,14 @@
 package liacake.carpedivem.ui.navigation
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -22,13 +18,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import liacake.carpedivem.R
-import androidx.hilt.navigation.compose.hiltViewModel
-import liacake.carpedivem.ui.MainViewModel
 import liacake.carpedivem.ui.screens.card.CardDetailScreen
 import liacake.carpedivem.ui.screens.card.CardSearchScreen
 import liacake.carpedivem.ui.screens.deck.DeckEditorScreen
 import liacake.carpedivem.ui.screens.deck.DeckListScreen
-import liacake.carpedivem.ui.screens.settings.SettingsScreen
 import liacake.carpedivem.ui.screens.tools.ToolsScreen
 
 sealed class Screen(val route: String) {
@@ -41,7 +34,6 @@ sealed class Screen(val route: String) {
         fun createRoute(deckId: Long) = "decks/$deckId"
     }
     data object Tools : Screen("tools")
-    data object Settings : Screen("settings")
 }
 
 private data class TopLevelRoute(
