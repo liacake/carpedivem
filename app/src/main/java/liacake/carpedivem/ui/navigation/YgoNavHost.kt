@@ -66,77 +66,79 @@ fun YgoNavHost(
     val currentDestination = navBackStackEntry?.destination
     val syncState by viewModel.syncState.collectAsState()
 
-    if (syncState.isSyncing) {
-        AutoSyncOverlay(syncState.progress, syncState.total)
-    }
-
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                topLevelRoutes.forEach { item ->
-                    NavigationBarItem(
-                        icon = { Icon(item.icon, contentDescription = stringResource(item.labelRes)) },
-                        label = { Text(stringResource(item.labelRes)) },
-                        selected = currentDestination?.hierarchy?.any { it.route == item.screen.route } == true,
-                        onClick = {
-                            navController.navigate(item.screen.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    topLevelRoutes.forEach { item ->
+                        NavigationBarItem(
+                            icon = { Icon(item.icon, contentDescription = stringResource(item.labelRes)) },
+                            label = { Text(stringResource(item.labelRes)) },
+                            selected = currentDestination?.hierarchy?.any { it.route == item.screen.route } == true,
+                            onClick = {
+                                navController.navigate(item.screen.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             }
+                        )
+                    }
+                }
+            }
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = Screen.CardSearch.route,
+                modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+            ) {
+                composable(Screen.CardSearch.route) {
+                    CardSearchScreen(
+                        onCardClick = { cardId ->
+                            navController.navigate(Screen.CardDetail.createRoute(cardId))
                         }
                     )
                 }
+                composable(
+                    route = Screen.CardDetail.route,
+                    arguments = listOf(navArgument("cardId") { type = NavType.LongType })
+                ) { backStackEntry ->
+                    val cardId = backStackEntry.arguments?.getLong("cardId") ?: return@composable
+                    CardDetailScreen(
+                        cardId = cardId,
+                        onBack = { navController.popBackStack() },
+                        onAddToDeck = { /* TODO: show deck picker dialog */ },
+                    )
+                }
+                composable(Screen.DeckList.route) {
+                    DeckListScreen(
+                        onDeckClick = { deckId ->
+                            navController.navigate(Screen.DeckEditor.createRoute(deckId))
+                        }
+                    )
+                }
+                composable(
+                    route = Screen.DeckEditor.route,
+                    arguments = listOf(navArgument("deckId") { type = NavType.LongType })
+                ) { backStackEntry ->
+                    val deckId = backStackEntry.arguments?.getLong("deckId") ?: return@composable
+                    DeckEditorScreen(
+                        deckId = deckId,
+                        onBack = { navController.popBackStack() },
+                        onSearchCard = { navController.navigate(Screen.CardSearch.route) },
+                    )
+                }
+                composable(Screen.Tools.route) {
+                    ToolsScreen()
+                }
+                composable(Screen.Settings.route) {
+                    SettingsScreen()
+                }
             }
         }
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = Screen.CardSearch.route,
-            modifier = Modifier.padding(innerPadding),
-        ) {
-            composable(Screen.CardSearch.route) {
-                CardSearchScreen(
-                    onCardClick = { cardId ->
-                        navController.navigate(Screen.CardDetail.createRoute(cardId))
-                    }
-                )
-            }
-            composable(
-                route = Screen.CardDetail.route,
-                arguments = listOf(navArgument("cardId") { type = NavType.LongType })
-            ) { backStackEntry ->
-                val cardId = backStackEntry.arguments?.getLong("cardId") ?: return@composable
-                CardDetailScreen(
-                    cardId = cardId,
-                    onBack = { navController.popBackStack() },
-                    onAddToDeck = { /* TODO: show deck picker dialog */ },
-                )
-            }
-            composable(Screen.DeckList.route) {
-                DeckListScreen(
-                    onDeckClick = { deckId ->
-                        navController.navigate(Screen.DeckEditor.createRoute(deckId))
-                    }
-                )
-            }
-            composable(
-                route = Screen.DeckEditor.route,
-                arguments = listOf(navArgument("deckId") { type = NavType.LongType })
-            ) { backStackEntry ->
-                val deckId = backStackEntry.arguments?.getLong("deckId") ?: return@composable
-                DeckEditorScreen(
-                    deckId = deckId,
-                    onBack = { navController.popBackStack() },
-                    onSearchCard = { navController.navigate(Screen.CardSearch.route) },
-                )
-            }
-            composable(Screen.Tools.route) {
-                ToolsScreen()
-            }
-            composable(Screen.Settings.route) {
-                SettingsScreen()
-            }
+
+        if (syncState.isSyncing) {
+            AutoSyncOverlay(syncState.progress, syncState.total)
         }
     }
 }
