@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -71,6 +72,9 @@ fun CardDetailScreen(
 
 @Composable
 private fun CardDetailContent(card: YgoCard, modifier: Modifier = Modifier) {
+    var currentImageIndex by remember(card.id) { mutableIntStateOf(0) }
+    val images = card.cardImages
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -78,16 +82,48 @@ private fun CardDetailContent(card: YgoCard, modifier: Modifier = Modifier) {
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Card image
-        val imageUrl = card.cardImages.firstOrNull()?.imageUrl
-        AsyncImage(
-            model = imageUrl,
-            contentDescription = card.name,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .height(300.dp)
-                .aspectRatio(0.71f),
-        )
+        // Card image with arrows
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (images.size > 1) {
+                IconButton(
+                    onClick = {
+                        currentImageIndex = (currentImageIndex - 1 + images.size) % images.size
+                    }
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.card_previous_art)
+                    )
+                }
+            }
+
+            val imageUrl = images.getOrNull(currentImageIndex)?.imageUrl
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = card.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .height(300.dp)
+                    .aspectRatio(0.71f),
+            )
+
+            if (images.size > 1) {
+                IconButton(
+                    onClick = {
+                        currentImageIndex = (currentImageIndex + 1) % images.size
+                    }
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = stringResource(R.string.card_next_art)
+                    )
+                }
+            }
+        }
 
         Spacer(Modifier.height(16.dp))
 
