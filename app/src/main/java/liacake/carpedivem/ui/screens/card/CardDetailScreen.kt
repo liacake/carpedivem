@@ -1,0 +1,247 @@
+package liacake.carpedivem.ui.screens.card
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import coil.compose.AsyncImage
+import liacake.carpedivem.R
+import liacake.carpedivem.data.model.YgoCard
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CardDetailScreen(
+    cardId: Long,
+    onBack: () -> Unit,
+    onAddToDeck: (YgoCard) -> Unit,
+    viewModel: CardDetailViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(cardId) { viewModel.loadCard(cardId) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(state.card?.name ?: stringResource(R.string.card_detail_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                },
+                actions = {
+                    state.card?.let { card ->
+                        IconButton(onClick = { onAddToDeck(card) }) {
+                            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.card_add_to_deck))
+                        }
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        when {
+            state.isLoading -> Box(
+                Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
+            ) { CircularProgressIndicator() }
+
+            state.error != null -> Box(
+                Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
+            ) { Text(state.error!!, color = MaterialTheme.colorScheme.error) }
+
+            state.card != null -> CardDetailContent(
+                card = state.card!!,
+                modifier = Modifier.padding(padding),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CardDetailContent(card: YgoCard, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Card image
+        val imageUrl = card.cardImages.firstOrNull()?.imageUrl
+        AsyncImage(
+            model = imageUrl,
+            contentDescription = card.name,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .height(300.dp)
+                .aspectRatio(0.71f),
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        // Card name
+        Text(
+            text = card.name,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+        )
+
+        Spacer(Modifier.height(4.dp))
+
+        // Type + Race badge row
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SuggestionChip(onClick = {}, label = { Text(card.type) })
+            SuggestionChip(onClick = {}, label = { Text(card.race) })
+            card.attribute?.let { SuggestionChip(onClick = {}, label = { Text(it) }) }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // Stats row (ATK/DEF or Level)
+        if (card.atk != null || card.def != null || card.level != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(vertical = 4.dp),
+            ) {
+                card.level?.let { StatChip(stringResource(R.string.card_level), it.toString()) }
+                card.atk?.let { StatChip(stringResource(R.string.card_atk), it.toString()) }
+                card.def?.let { StatChip(stringResource(R.string.card_def), it.toString()) }
+                card.linkVal?.let { StatChip("LINK", it.toString()) }
+                card.scale?.let { StatChip("Scale", it.toString()) }
+            }
+        }
+
+        card.archetype?.let {
+            Text(
+                text = "${stringResource(R.string.card_archetype)}: $it",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Description
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Text(
+                text = card.desc,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(12.dp),
+            )
+        }
+
+        // Banlist info
+        card.banlistInfo?.let { ban ->
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Banlist",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                ban.banTcg?.let { BanChip("TCG: $it") }
+                ban.banOcg?.let { BanChip("OCG: $it") }
+                ban.banGoat?.let { BanChip("GOAT: $it") }
+            }
+        }
+
+        // Card sets
+        if (!card.cardSets.isNullOrEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.card_sets),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            card.cardSets.take(5).forEach { set ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(set.setName, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text(set.setRarity, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+        }
+
+        // Prices
+        card.cardPrices?.firstOrNull()?.let { price ->
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.card_prices),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            PriceRow("TCGPlayer", price.tcgplayerPrice)
+            PriceRow("CardMarket", price.cardmarketPrice)
+        }
+
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun StatChip(label: String, value: String) {
+    ElevatedCard {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun BanChip(text: String) {
+    AssistChip(
+        onClick = {},
+        label = { Text(text, style = MaterialTheme.typography.labelSmall) },
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            labelColor = MaterialTheme.colorScheme.onErrorContainer,
+        )
+    )
+}
+
+@Composable
+private fun PriceRow(label: String, price: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall)
+        Text("$$price", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+    }
+}

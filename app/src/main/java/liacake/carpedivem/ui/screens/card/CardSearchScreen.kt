@@ -1,0 +1,338 @@
+package liacake.carpedivem.ui.screens.card
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import coil.compose.AsyncImage
+import liacake.carpedivem.R
+import liacake.carpedivem.data.model.YgoCard
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CardSearchScreen(
+    onCardClick: (Long) -> Unit,
+    viewModel: CardSearchViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsState()
+    var showFilterSheet by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.nav_cards)) },
+                actions = {
+                    IconButton(onClick = { showFilterSheet = true }) {
+                        Icon(Icons.Default.FilterList, contentDescription = stringResource(R.string.search_filter))
+                    }
+                    IconButton(onClick = { viewModel.syncCards() }) {
+                        Icon(Icons.Default.Sync, contentDescription = stringResource(R.string.cache_sync_now))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            // Search bar
+            SearchBar(
+                query = state.query,
+                onQueryChange = viewModel::onQueryChange,
+                placeholder = stringResource(R.string.search_placeholder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+
+            // Active filters chips
+            FilterChipsRow(
+                state = state,
+                onClearFilters = viewModel::clearFilters,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+
+            when {
+                state.isLoading -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator()
+                            Spacer(Modifier.height(8.dp))
+                            Text(stringResource(R.string.cache_syncing))
+                        }
+                    }
+                }
+
+                state.cacheEmpty -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = stringResource(R.string.search_empty),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Button(onClick = { viewModel.syncCards() }) {
+                                Icon(Icons.Default.Sync, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.cache_sync_now))
+                            }
+                        }
+                    }
+                }
+
+                state.error != null -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = state.error!!,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = { viewModel.syncCards() }) {
+                                Text(stringResource(R.string.retry))
+                            }
+                        }
+                    }
+                }
+
+                else -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 110.dp),
+                        contentPadding = PaddingValues(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(state.cards, key = { it.id }) { card ->
+                            CardGridItem(card = card, onClick = { onCardClick(card.id) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showFilterSheet) {
+        FilterSheet(
+            state = state,
+            onDismiss = { showFilterSheet = false },
+            onTypeChange = viewModel::onTypeChange,
+            onRaceChange = viewModel::onRaceChange,
+            onAttributeChange = viewModel::onAttributeChange,
+            onLevelChange = viewModel::onLevelChange,
+            onClearAll = viewModel::clearFilters
+        )
+    }
+}
+
+@Composable
+private fun FilterChipsRow(
+    state: CardSearchUiState,
+    onClearFilters: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val activeFilters = listOfNotNull(
+        state.type,
+        state.race,
+        state.attribute,
+        state.level?.let { "Level $it" }
+    )
+
+    if (activeFilters.isNotEmpty()) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${activeFilters.size} filters",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            activeFilters.take(2).forEach { filter ->
+                SuggestionChip(
+                    onClick = { },
+                    label = { Text(filter) }
+                )
+            }
+            if (activeFilters.size > 2) {
+                Text(text = "...", style = MaterialTheme.typography.labelSmall)
+            }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onClearFilters) {
+                Text(stringResource(R.string.filter_clear))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FilterSheet(
+    state: CardSearchUiState,
+    onDismiss: () -> Unit,
+    onTypeChange: (String?) -> Unit,
+    onRaceChange: (String?) -> Unit,
+    onAttributeChange: (String?) -> Unit,
+    onLevelChange: (Int?) -> Unit,
+    onClearAll: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                text = stringResource(R.string.filter_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
+
+            FilterDropdown(
+                label = stringResource(R.string.filter_type),
+                selected = state.type,
+                options = listOf("Monster", "Spell Card", "Trap Card", "Skill Card", "Token"),
+                onSelect = onTypeChange
+            )
+
+            FilterDropdown(
+                label = stringResource(R.string.filter_attribute),
+                selected = state.attribute,
+                options = listOf("LIGHT", "DARK", "WATER", "FIRE", "EARTH", "WIND", "DIVINE"),
+                onSelect = onAttributeChange
+            )
+
+            FilterDropdown(
+                label = stringResource(R.string.filter_level),
+                selected = state.level?.toString(),
+                options = (1..12).map { it.toString() },
+                onSelect = { onLevelChange(it?.toIntOrNull()) }
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onClearAll) {
+                    Text(stringResource(R.string.filter_clear))
+                }
+                Button(onClick = onDismiss) {
+                    Text(stringResource(R.string.filter_apply))
+                }
+            }
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FilterDropdown(
+    label: String,
+    selected: String?,
+    options: List<String>,
+    onSelect: (String?) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+        Text(text = label, style = MaterialTheme.typography.labelMedium)
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = it }
+        ) {
+            OutlinedTextField(
+                value = selected ?: stringResource(R.string.filter_all),
+                onValueChange = {},
+                readOnly = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier
+                    .menuAnchor()
+                    .fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.filter_all)) },
+                    onClick = {
+                        onSelect(null)
+                        expanded = false
+                    }
+                )
+                options.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option) },
+                        onClick = {
+                            onSelect(option)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text(placeholder) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        singleLine = true,
+        modifier = modifier,
+        shape = MaterialTheme.shapes.extraLarge,
+    )
+}
+
+@Composable
+private fun CardGridItem(
+    card: YgoCard,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .aspectRatio(0.71f)
+            .clickable(onClick = onClick),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        val imageUrl = card.cardImages.firstOrNull()?.imageUrlSmall
+        AsyncImage(
+            model = imageUrl,
+            contentDescription = card.name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
