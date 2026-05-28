@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import liacake.carpedivem.data.model.YgoCard
 import liacake.carpedivem.data.repository.CardRepository
+import liacake.carpedivem.data.SyncManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
@@ -26,6 +27,7 @@ data class CardSearchUiState(
 @HiltViewModel
 class CardSearchViewModel @Inject constructor(
     private val cardRepository: CardRepository,
+    private val syncManager: SyncManager,
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -34,8 +36,6 @@ class CardSearchViewModel @Inject constructor(
     private val _attribute = MutableStateFlow<String?>(null)
     private val _level = MutableStateFlow<Int?>(null)
 
-    private val _isLoading = MutableStateFlow(false)
-    private val _error = MutableStateFlow<String?>(null)
     private val _cacheEmpty = MutableStateFlow(false)
 
     private data class SearchCriteria(
@@ -65,17 +65,16 @@ class CardSearchViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<CardSearchUiState> = combine(
-        _query, _type, _race, _attribute, _level, _isLoading, _error, _cacheEmpty, _cards
+        _query, _type, _race, _attribute, _level, _cacheEmpty, _cards, syncManager.syncState
     ) { params ->
         val query = params[0] as String
         val type = params[1] as String?
         val race = params[2] as String?
         val attribute = params[3] as String?
         val level = params[4] as Int?
-        val loading = params[5] as Boolean
-        val error = params[6] as String?
-        val cacheEmpty = params[7] as Boolean
-        val cards = params[8] as List<YgoCard>
+        val cacheEmpty = params[5] as Boolean
+        val cards = params[6] as List<YgoCard>
+        val syncState = params[7] as liacake.carpedivem.data.SyncState
 
         CardSearchUiState(
             query = query,
@@ -84,8 +83,8 @@ class CardSearchViewModel @Inject constructor(
             attribute = attribute,
             level = level,
             cards = cards,
-            isLoading = loading,
-            error = error,
+            isLoading = syncState.isSyncing,
+            error = syncState.error,
             cacheEmpty = cacheEmpty,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CardSearchUiState())
@@ -130,18 +129,8 @@ class CardSearchViewModel @Inject constructor(
 
     fun syncCards() {
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-            when (val result = cardRepository.syncAllCards()) {
-                is liacake.carpedivem.data.repository.Result.Success -> {
-                    _cacheEmpty.value = false
-                }
-                is liacake.carpedivem.data.repository.Result.Error -> {
-                    _error.value = result.message
-                }
-                else -> Unit
-            }
-            _isLoading.value = false
+            syncManager.performSync()
+            checkCache()
         }
     }
 }

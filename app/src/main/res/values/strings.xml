@@ -6,8 +6,24 @@
     <string name="nav_cards">Cards</string>
     <string name="nav_decks">Decks</string>
     <string name="nav_tools">Tools</string>
+    <string name="nav_settings">Settings</string>
 
-    <!-- Card Search Screen -->
+    <!-- Settings Screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_sync_header">Data Sync</string>
+    <string name="settings_sync_cooldown">Automatic Sync Cooldown</string>
+    <string name="settings_sync_now">Force Sync Everything</string>
+    <string name="settings_sync_last_time">Last synced: %s</string>
+    <string name="settings_sync_never">Last synced: Never</string>
+    <string name="settings_sync_progress">Importing cards: %1$d / %2$d</string>
+
+    <!-- Sync Cooldown Options -->
+    <string name="sync_cooldown_0">Always (On startup)</string>
+    <string name="sync_cooldown_15m">15 Minutes</string>
+    <string name="sync_cooldown_30m">30 Minutes</string>
+    <string name="sync_cooldown_1h">1 Hour</string>
+    <string name="sync_cooldown_6h">6 Hours</string>
+    <string name="sync_cooldown_1d">1 Day</string>
     <string name="search_placeholder">Search cards…</string>
     <string name="search_prompt">Enter card name or use filters to search</string>
     <string name="search_filter">Filter</string>

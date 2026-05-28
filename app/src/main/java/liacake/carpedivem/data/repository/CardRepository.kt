@@ -48,12 +48,19 @@ class CardRepository @Inject constructor(
     }
 
     /** Pull all cards from the API and store them in the cache. */
-    suspend fun syncAllCards(): Result<Int> {
+    suspend fun syncAllCards(onProgress: (Int, Int) -> Unit = { _, _ -> }): Result<Int> {
         return try {
             val response = api.getAllCards()
+            val total = response.data.size
             val entities = response.data.map { it.toEntity() }
-            dao.insertAll(entities)
-            Result.Success(entities.size)
+            
+            // Insert in batches of 500 to report progress
+            entities.chunked(500).forEachIndexed { index, batch ->
+                dao.insertAll(batch)
+                onProgress((index + 1) * 500, total)
+            }
+            
+            Result.Success(total)
         } catch (e: Exception) {
             Result.Error(e.message ?: "Sync failed", e)
         }

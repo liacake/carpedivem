@@ -1,14 +1,18 @@
 package liacake.carpedivem.ui.navigation
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -18,10 +22,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import liacake.carpedivem.R
+import androidx.hilt.navigation.compose.hiltViewModel
+import liacake.carpedivem.ui.MainViewModel
 import liacake.carpedivem.ui.screens.card.CardDetailScreen
 import liacake.carpedivem.ui.screens.card.CardSearchScreen
 import liacake.carpedivem.ui.screens.deck.DeckEditorScreen
 import liacake.carpedivem.ui.screens.deck.DeckListScreen
+import liacake.carpedivem.ui.screens.settings.SettingsScreen
 import liacake.carpedivem.ui.screens.tools.ToolsScreen
 
 sealed class Screen(val route: String) {
@@ -34,6 +41,7 @@ sealed class Screen(val route: String) {
         fun createRoute(deckId: Long) = "decks/$deckId"
     }
     data object Tools : Screen("tools")
+    data object Settings : Screen("settings")
 }
 
 private data class TopLevelRoute(
@@ -46,13 +54,21 @@ private val topLevelRoutes = listOf(
     TopLevelRoute(Screen.CardSearch, R.string.nav_cards, Icons.Default.Search),
     TopLevelRoute(Screen.DeckList, R.string.nav_decks, Icons.Default.LibraryBooks),
     TopLevelRoute(Screen.Tools, R.string.nav_tools, Icons.Default.Build),
+    TopLevelRoute(Screen.Settings, R.string.nav_settings, Icons.Default.Settings),
 )
 
 @Composable
-fun YgoNavHost() {
+fun YgoNavHost(
+    viewModel: MainViewModel = hiltViewModel()
+) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    val syncState by viewModel.syncState.collectAsState()
+
+    if (syncState.isSyncing) {
+        AutoSyncOverlay(syncState.progress, syncState.total)
+    }
 
     Scaffold(
         bottomBar = {
@@ -118,6 +134,43 @@ fun YgoNavHost() {
             composable(Screen.Tools.route) {
                 ToolsScreen()
             }
+            composable(Screen.Settings.route) {
+                SettingsScreen()
+            }
+        }
+    }
+}
+
+@Composable
+private fun AutoSyncOverlay(progress: Int, total: Int) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        modifier = Modifier.fillMaxSize(),
+        tonalElevation = 8.dp
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(64.dp))
+            Spacer(Modifier.height(24.dp))
+            Text(
+                text = stringResource(R.string.cache_syncing),
+                style = MaterialTheme.typography.titleLarge
+            )
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { if (total > 0) progress.toFloat() / total else 0f },
+                modifier = Modifier
+                    .fillMaxWidth(0.8f)
+                    .height(8.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.settings_sync_progress, progress, total),
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
     }
 }
