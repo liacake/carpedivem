@@ -31,8 +31,11 @@ class DeckEditorViewModel @Inject constructor(
     private val _ydkExport = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<DeckEditorUiState> = _deckId.filterNotNull().flatMapLatest { id ->
-        deckRepository.getDeckCards(id).map { cards ->
-            val deck = deckRepository.getAllDecks().first().find { it.id == id }
+        combine(
+            deckRepository.getDeckCards(id),
+            deckRepository.getAllDecks().map { it.find { d -> d.id == id } },
+            _ydkExport
+        ) { cards, deck, export ->
             val enriched = cards.map { entity ->
                 val card = cardRepository.getCardById(entity.cardId).let {
                     if (it is liacake.carpedivem.data.repository.Result.Success) it.data else null
@@ -45,7 +48,7 @@ class DeckEditorViewModel @Inject constructor(
                 extraDeck = enriched.filter { it.first.zone == "extra" },
                 sideDeck = enriched.filter { it.first.zone == "side" },
                 isLoading = false,
-                ydkExport = _ydkExport.value,
+                ydkExport = export,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DeckEditorUiState())
@@ -54,8 +57,17 @@ class DeckEditorViewModel @Inject constructor(
         _deckId.value = deckId
     }
 
-    fun removeCard(deckCard: DeckCardEntity) {
-        viewModelScope.launch { deckRepository.removeCard(deckCard) }
+    fun updateQuantity(deckCard: DeckCardEntity, delta: Int) {
+        viewModelScope.launch {
+            deckRepository.updateQuantity(deckCard, delta)
+        }
+    }
+
+    fun clearDeck() {
+        val id = _deckId.value ?: return
+        viewModelScope.launch {
+            deckRepository.clearDeck(id)
+        }
     }
 
     fun exportYdk() {

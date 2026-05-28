@@ -1,5 +1,6 @@
 package liacake.carpedivem.ui.screens.card
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import liacake.carpedivem.R
+import liacake.carpedivem.data.db.DeckEntity
 import liacake.carpedivem.data.model.YgoCard
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -25,14 +27,27 @@ import liacake.carpedivem.data.model.YgoCard
 fun CardDetailScreen(
     cardId: Long,
     onBack: () -> Unit,
-    onAddToDeck: (YgoCard) -> Unit,
+    onAddToDeck: (YgoCard) -> Unit, // Legacy, we use VM now but keeping for signature if needed
     viewModel: CardDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(cardId) { viewModel.loadCard(cardId) }
 
+    LaunchedEffect(state.addResult) {
+        state.addResult?.let { success ->
+            if (success) {
+                snackbarHostState.showSnackbar("Card added to deck")
+            } else {
+                snackbarHostState.showSnackbar("Limit reached (max 3 copies)")
+            }
+            viewModel.clearAddResult()
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(state.card?.name ?: stringResource(R.string.card_detail_title)) },
@@ -42,8 +57,8 @@ fun CardDetailScreen(
                     }
                 },
                 actions = {
-                    state.card?.let { card ->
-                        IconButton(onClick = { onAddToDeck(card) }) {
+                    state.card?.let {
+                        IconButton(onClick = { viewModel.showDeckPicker() }) {
                             Icon(Icons.Default.Add, contentDescription = stringResource(R.string.card_add_to_deck))
                         }
                     }
@@ -68,6 +83,77 @@ fun CardDetailScreen(
             )
         }
     }
+
+    if (state.showDeckPicker) {
+        DeckPickerDialog(
+            decks = state.decks,
+            onDismiss = viewModel::dismissDeckPicker,
+            onSelect = { deckId, zone -> viewModel.addToDeck(deckId, zone) }
+        )
+    }
+}
+
+@Composable
+private fun DeckPickerDialog(
+    decks: List<DeckEntity>,
+    onDismiss: () -> Unit,
+    onSelect: (Long, String) -> Unit,
+) {
+    var selectedDeckId by remember { mutableStateOf<Long?>(null) }
+    var selectedZone by remember { mutableStateOf("main") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add to Deck") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (decks.isEmpty()) {
+                    Text("No decks found. Please create a deck first.")
+                } else {
+                    Text("Select Deck", style = MaterialTheme.typography.labelMedium)
+                    // Simple dropdown-like list for decks
+                    decks.forEach { deck ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedDeckId = deck.id }
+                                .padding(vertical = 4.dp)
+                        ) {
+                            RadioButton(selected = selectedDeckId == deck.id, onClick = { selectedDeckId = deck.id })
+                            Text(deck.name, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    Text("Select Zone", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ZoneChip(label = "Main", selected = selectedZone == "main", onClick = { selectedZone = "main" })
+                        ZoneChip(label = "Extra", selected = selectedZone == "extra", onClick = { selectedZone = "extra" })
+                        ZoneChip(label = "Side", selected = selectedZone == "side", onClick = { selectedZone = "side" })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = selectedDeckId != null,
+                onClick = { selectedDeckId?.let { onSelect(it, selectedZone) } }
+            ) { Text("Add") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+private fun ZoneChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) }
+    )
 }
 
 @Composable

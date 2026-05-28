@@ -5,8 +5,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.IosShare
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,6 +33,7 @@ fun DeckEditorScreen(
     viewModel: DeckEditorViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    var showClearConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(deckId) { viewModel.loadDeck(deckId) }
 
@@ -49,6 +53,23 @@ fun DeckEditorScreen(
         )
     }
 
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text("Clear Deck") },
+            text = { Text("Are you sure you want to remove all cards from this deck?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.clearDeck()
+                    showClearConfirm = false
+                }) { Text("Clear", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -59,6 +80,9 @@ fun DeckEditorScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showClearConfirm = true }) {
+                        Icon(Icons.Default.DeleteSweep, contentDescription = "Clear Deck")
+                    }
                     IconButton(onClick = viewModel::exportYdk) {
                         Icon(Icons.Default.IosShare, contentDescription = stringResource(R.string.deck_export_ydk))
                     }
@@ -85,7 +109,11 @@ fun DeckEditorScreen(
                     )
                 }
                 items(state.mainDeck, key = { it.first.id }) { (entity, card) ->
-                    DeckCardRow(entity = entity, card = card, onRemove = { viewModel.removeCard(entity) })
+                    DeckCardRow(
+                        entity = entity,
+                        card = card,
+                        onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) }
+                    )
                 }
 
                 item {
@@ -95,7 +123,11 @@ fun DeckEditorScreen(
                     )
                 }
                 items(state.extraDeck, key = { it.first.id }) { (entity, card) ->
-                    DeckCardRow(entity = entity, card = card, onRemove = { viewModel.removeCard(entity) })
+                    DeckCardRow(
+                        entity = entity,
+                        card = card,
+                        onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) }
+                    )
                 }
 
                 item {
@@ -105,7 +137,11 @@ fun DeckEditorScreen(
                     )
                 }
                 items(state.sideDeck, key = { it.first.id }) { (entity, card) ->
-                    DeckCardRow(entity = entity, card = card, onRemove = { viewModel.removeCard(entity) })
+                    DeckCardRow(
+                        entity = entity,
+                        card = card,
+                        onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) }
+                    )
                 }
             }
         }
@@ -139,7 +175,7 @@ private fun DeckZoneHeader(title: String, count: Int) {
 private fun DeckCardRow(
     entity: DeckCardEntity,
     card: YgoCard?,
-    onRemove: () -> Unit,
+    onUpdateQuantity: (Int) -> Unit,
 ) {
     ListItem(
         headlineContent = { Text(card?.name ?: entity.cardId.toString()) },
@@ -155,17 +191,16 @@ private fun DeckCardRow(
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { onUpdateQuantity(-1) }) {
+                    Icon(Icons.Default.Remove, contentDescription = "Decrease")
+                }
                 Text(
                     "×${entity.quantity}",
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(end = 4.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
-                IconButton(onClick = onRemove) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.counter_delete),
-                        tint = MaterialTheme.colorScheme.error,
-                    )
+                IconButton(onClick = { onUpdateQuantity(1) }) {
+                    Icon(Icons.Default.Add, contentDescription = "Increase")
                 }
             }
         }

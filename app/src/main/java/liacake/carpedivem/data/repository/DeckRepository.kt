@@ -4,6 +4,7 @@ import liacake.carpedivem.data.db.DeckCardEntity
 import liacake.carpedivem.data.db.DeckDao
 import liacake.carpedivem.data.db.DeckEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,25 +32,41 @@ class DeckRepository @Inject constructor(
 
     suspend fun deleteDeck(deck: DeckEntity) = dao.deleteDeck(deck)
 
-    /** Add a card to a zone, respecting copy limits (3 main, 1 extra). */
+    /** Add a card to a zone, respecting copy limits (3 total across all zones). */
     suspend fun addCard(deckId: Long, cardId: Long, zone: String): Boolean {
-        val existing = dao.getDeckCard(deckId, cardId, zone)
-        val maxCopies = if (zone == "extra") 1 else 3
-        return if (existing == null) {
-            dao.insertDeckCard(DeckCardEntity(deckId = deckId, cardId = cardId, zone = zone, quantity = 1))
-            true
-        } else if (existing.quantity < maxCopies) {
-            dao.updateDeckCard(existing.copy(quantity = existing.quantity + 1))
+        val existingInZone = dao.getDeckCard(deckId, cardId, zone)
+        
+        // Count total copies across all zones in this deck
+        val totalCopies = dao.getDeckCards(deckId).first().filter { it.cardId == cardId }.sumOf { it.quantity }
+        
+        return if (totalCopies < 3) {
+            if (existingInZone == null) {
+                dao.insertDeckCard(DeckCardEntity(deckId = deckId, cardId = cardId, zone = zone, quantity = 1))
+            } else {
+                dao.updateDeckCard(existingInZone.copy(quantity = existingInZone.quantity + 1))
+            }
             true
         } else false
     }
 
-    suspend fun removeCard(deckCard: DeckCardEntity) {
-        if (deckCard.quantity > 1) {
-            dao.updateDeckCard(deckCard.copy(quantity = deckCard.quantity - 1))
-        } else {
+    suspend fun updateQuantity(deckCard: DeckCardEntity, delta: Int) {
+        val newQuantity = deckCard.quantity + delta
+        if (newQuantity <= 0) {
             dao.deleteDeckCard(deckCard)
+        } else if (newQuantity <= 3) {
+            // Check total copies across other zones if we are increasing
+            val otherZonesCopies = dao.getDeckCards(deckCard.deckId).first()
+                .filter { it.cardId == deckCard.cardId && it.zone != deckCard.zone }
+                .sumOf { it.quantity }
+            
+            if (otherZonesCopies + newQuantity <= 3) {
+                dao.updateDeckCard(deckCard.copy(quantity = newQuantity))
+            }
         }
+    }
+
+    suspend fun clearDeck(deckId: Long) {
+        dao.clearDeckCards(deckId)
     }
 
     // ── YDK Export ─────────────────────────────────────────────────────────────
