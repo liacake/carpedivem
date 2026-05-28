@@ -15,16 +15,14 @@ interface CardDao {
         AND (:race IS NULL OR race = :race)
         AND (:attribute IS NULL OR attribute = :attribute)
         AND (:level IS NULL OR level = :level)
-        ORDER BY name ASC LIMIT :limit OFFSET :offset
+        ORDER BY name ASC
     """)
     fun searchCards(
         query: String,
         type: String? = null,
         race: String? = null,
         attribute: String? = null,
-        level: Int? = null,
-        limit: Int = 40,
-        offset: Int = 0
+        level: Int? = null
     ): Flow<List<CachedCardEntity>>
 
     @Query("SELECT * FROM cached_cards WHERE id = :id LIMIT 1")

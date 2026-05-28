@@ -38,8 +38,34 @@ class CardSearchViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     private val _cacheEmpty = MutableStateFlow(false)
 
+    private data class SearchCriteria(
+        val query: String,
+        val type: String?,
+        val race: String?,
+        val attribute: String?,
+        val level: Int?
+    )
+
+    private val _cards: Flow<List<YgoCard>> = combine(
+        _query.debounce(300), _type, _race, _attribute, _level
+    ) { query, type, race, attribute, level ->
+        SearchCriteria(query, type, race, attribute, level)
+    }.flatMapLatest { criteria ->
+        if (criteria.query.isBlank() && criteria.type == null && criteria.race == null && criteria.attribute == null && criteria.level == null) {
+            flowOf(emptyList())
+        } else {
+            cardRepository.searchCards(
+                query = criteria.query,
+                type = criteria.type,
+                race = criteria.race,
+                attribute = criteria.attribute,
+                level = criteria.level
+            )
+        }
+    }
+
     val uiState: StateFlow<CardSearchUiState> = combine(
-        _query, _type, _race, _attribute, _level, _isLoading, _error, _cacheEmpty
+        _query, _type, _race, _attribute, _level, _isLoading, _error, _cacheEmpty, _cards
     ) { params ->
         val query = params[0] as String
         val type = params[1] as String?
@@ -49,6 +75,7 @@ class CardSearchViewModel @Inject constructor(
         val loading = params[5] as Boolean
         val error = params[6] as String?
         val cacheEmpty = params[7] as Boolean
+        val cards = params[8] as List<YgoCard>
 
         CardSearchUiState(
             query = query,
@@ -56,20 +83,11 @@ class CardSearchViewModel @Inject constructor(
             race = race,
             attribute = attribute,
             level = level,
+            cards = cards,
             isLoading = loading,
             error = error,
             cacheEmpty = cacheEmpty,
         )
-    }.flatMapLatest { state ->
-        cardRepository.searchCards(
-            query = state.query,
-            type = state.type,
-            race = state.race,
-            attribute = state.attribute,
-            level = state.level
-        ).map { cards ->
-            state.copy(cards = cards)
-        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CardSearchUiState())
 
     init {

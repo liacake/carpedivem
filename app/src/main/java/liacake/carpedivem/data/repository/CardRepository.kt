@@ -27,11 +27,9 @@ class CardRepository @Inject constructor(
         type: String? = null,
         race: String? = null,
         attribute: String? = null,
-        level: Int? = null,
-        limit: Int = 40,
-        offset: Int = 0
+        level: Int? = null
     ): Flow<List<YgoCard>> =
-        dao.searchCards(query, type, race, attribute, level, limit, offset)
+        dao.searchCards(query, type, race, attribute, level)
             .map { entities -> entities.map { it.toModel() } }
 
     /** Get a single card – DB first, then network fallback. */

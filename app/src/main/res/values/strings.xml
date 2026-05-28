@@ -9,6 +9,7 @@
 
     <!-- Card Search Screen -->
     <string name="search_placeholder">Search cards…</string>
+    <string name="search_prompt">Enter card name or use filters to search</string>
     <string name="search_filter">Filter</string>
     <string name="search_results">Results</string>
     <string name="search_empty">No cards found</string>
