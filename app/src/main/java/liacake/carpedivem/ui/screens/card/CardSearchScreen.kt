@@ -1,6 +1,7 @@
 package liacake.carpedivem.ui.screens.card
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -69,6 +71,15 @@ fun CardSearchScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+
+            // Quick filters
+            QuickFilterRow(
+                selectedType = state.type,
+                selectedAttribute = state.attribute,
+                onToggleType = viewModel::toggleType,
+                onToggleAttribute = viewModel::toggleAttribute,
+                modifier = Modifier.padding(bottom = 4.dp)
             )
 
             // Active filters chips
@@ -165,14 +176,75 @@ fun CardSearchScreen(
         FilterSheet(
             state = state,
             onDismiss = { showFilterSheet = false },
-            onTypeChange = viewModel::onTypeChange,
+            onTypeChange = viewModel::toggleType,
             onRaceChange = viewModel::onRaceChange,
-            onAttributeChange = viewModel::onAttributeChange,
+            onAttributeChange = viewModel::toggleAttribute,
             onLevelChange = viewModel::onLevelChange,
             onClearAll = viewModel::clearFilters
         )
     }
 }
+
+@Composable
+private fun QuickFilterRow(
+    selectedType: String?,
+    selectedAttribute: String?,
+    onToggleType: (String) -> Unit,
+    onToggleAttribute: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val quickFilters = remember {
+        listOf(
+            QuickFilterItem("DARK", "DARK", isAttribute = true, R.drawable.ic_attr_dark),
+            QuickFilterItem("LIGHT", "LIGHT", isAttribute = true, R.drawable.ic_attr_light),
+            QuickFilterItem("FIRE", "FIRE", isAttribute = true, R.drawable.ic_attr_fire),
+            QuickFilterItem("WATER", "WATER", isAttribute = true, R.drawable.ic_attr_water),
+            QuickFilterItem("EARTH", "EARTH", isAttribute = true, R.drawable.ic_attr_earth),
+            QuickFilterItem("WIND", "WIND", isAttribute = true, R.drawable.ic_attr_wind),
+            QuickFilterItem("Spell", "Spell Card", isAttribute = false, R.drawable.ic_type_spell),
+            QuickFilterItem("Trap", "Trap Card", isAttribute = false, R.drawable.ic_type_trap),
+        )
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        quickFilters.forEach { filter ->
+            val isSelected = if (filter.isAttribute) {
+                selectedAttribute == filter.value
+            } else {
+                selectedType == filter.value
+            }
+
+            FilterChip(
+                selected = isSelected,
+                onClick = {
+                    if (filter.isAttribute) onToggleAttribute(filter.value)
+                    else onToggleType(filter.value)
+                },
+                label = { Text(filter.label) },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(id = filter.iconRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            )
+        }
+    }
+}
+
+private data class QuickFilterItem(
+    val label: String,
+    val value: String,
+    val isAttribute: Boolean,
+    val iconRes: Int
+)
 
 @Composable
 private fun FilterChipsRow(

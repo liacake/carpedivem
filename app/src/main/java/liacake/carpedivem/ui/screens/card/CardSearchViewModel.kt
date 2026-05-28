@@ -98,16 +98,16 @@ class CardSearchViewModel @Inject constructor(
         _query.value = query
     }
 
-    fun onTypeChange(type: String?) {
-        _type.value = type
+    fun toggleType(type: String?) {
+        _type.value = if (_type.value == type) null else type
+    }
+
+    fun toggleAttribute(attribute: String?) {
+        _attribute.value = if (_attribute.value == attribute) null else attribute
     }
 
     fun onRaceChange(race: String?) {
         _race.value = race
-    }
-
-    fun onAttributeChange(attribute: String?) {
-        _attribute.value = attribute
     }
 
     fun onLevelChange(level: Int?) {
