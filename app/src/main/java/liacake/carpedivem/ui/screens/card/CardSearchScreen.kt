@@ -3,9 +3,8 @@ package liacake.carpedivem.ui.screens.card
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
@@ -24,7 +23,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
@@ -157,15 +158,14 @@ fun CardSearchScreen(
                 }
 
                 else -> {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 110.dp),
-                        contentPadding = PaddingValues(8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         items(state.cards, key = { it.id }) { card ->
-                            CardGridItem(card = card, onClick = { onCardClick(card.id) })
+                            CardListItem(
+                                card = card,
+                                onClick = { onCardClick(card.id) }
+                            )
                         }
                     }
                 }
@@ -432,22 +432,52 @@ private fun SearchBar(
 }
 
 @Composable
-private fun CardGridItem(
+private fun CardListItem(
     card: YgoCard,
     onClick: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier
-            .aspectRatio(0.71f)
-            .clickable(onClick = onClick),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-    ) {
-        val imageUrl = card.cardImages.firstOrNull()?.imageUrlSmall
-        AsyncImage(
-            model = imageUrl,
-            contentDescription = card.name,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        leadingContent = {
+            val imageUrl = card.cardImages.firstOrNull()?.imageUrlSmall
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .width(48.dp)
+                    .aspectRatio(0.71f)
+            )
+        },
+        headlineContent = {
+            Text(
+                text = card.name,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        supportingContent = {
+            Column {
+                val details = listOfNotNull(
+                    card.attribute,
+                    "${card.type} / ${card.race}"
+                ).joinToString(" | ")
+                Text(
+                    text = details,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    card.level?.let { Text("Lvl $it", style = MaterialTheme.typography.labelSmall) }
+                    card.atk?.let { Text("ATK $it", style = MaterialTheme.typography.labelSmall) }
+                    card.def?.let { Text("DEF $it", style = MaterialTheme.typography.labelSmall) }
+                    card.linkVal?.let { Text("LINK $it", style = MaterialTheme.typography.labelSmall) }
+                }
+            }
+        }
+    )
+    HorizontalDivider(thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 16.dp))
 }
