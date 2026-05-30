@@ -14,7 +14,7 @@ import javax.inject.Inject
 data class CardSearchUiState(
     val query: String = "",
     val category: String? = null, // Monster, Spell, Trap
-    val types: Set<String> = emptySet(),
+    val frameTypes: Set<String> = emptySet(),
     val races: Set<String> = emptySet(),
     val attributes: Set<String> = emptySet(),
     val archetype: String? = null,
@@ -35,7 +35,7 @@ class CardSearchViewModel @Inject constructor(
 
     private val _query = MutableStateFlow("")
     private val _category = MutableStateFlow<String?>(null)
-    private val _types = MutableStateFlow<Set<String>>(emptySet())
+    private val _frameTypes = MutableStateFlow<Set<String>>(emptySet())
     private val _races = MutableStateFlow<Set<String>>(emptySet())
     private val _attributes = MutableStateFlow<Set<String>>(emptySet())
     private val _archetype = MutableStateFlow<String?>(null)
@@ -47,7 +47,7 @@ class CardSearchViewModel @Inject constructor(
     private data class SearchCriteria(
         val query: String,
         val category: String?,
-        val types: Set<String>,
+        val frameTypes: Set<String>,
         val races: Set<String>,
         val attributes: Set<String>,
         val archetype: String?,
@@ -55,19 +55,19 @@ class CardSearchViewModel @Inject constructor(
     )
 
     private val _cards: Flow<List<YgoCard>> = combine(
-        _query.debounce(300), _category, _types, _races, _attributes, _archetype, _level
+        _query.debounce(300), _category, _frameTypes, _races, _attributes, _archetype, _level
     ) { params ->
         SearchCriteria(
             query = params[0] as String,
             category = params[1] as String?,
-            types = params[2] as Set<String>,
+            frameTypes = params[2] as Set<String>,
             races = params[3] as Set<String>,
             attributes = params[4] as Set<String>,
             archetype = params[5] as String?,
             level = params[6] as Int?
         )
     }.flatMapLatest { criteria ->
-        if (criteria.query.isBlank() && criteria.category == null && criteria.types.isEmpty() && 
+        if (criteria.query.isBlank() && criteria.category == null && criteria.frameTypes.isEmpty() && 
             criteria.races.isEmpty() && criteria.attributes.isEmpty() && 
             criteria.archetype == null && criteria.level == null) {
             flowOf(emptyList())
@@ -75,7 +75,7 @@ class CardSearchViewModel @Inject constructor(
             cardRepository.searchCards(
                 query = criteria.query,
                 category = criteria.category,
-                types = if (criteria.types.isEmpty()) null else criteria.types.toList(),
+                frameTypes = if (criteria.frameTypes.isEmpty()) null else criteria.frameTypes.toList(),
                 races = if (criteria.races.isEmpty()) null else criteria.races.toList(),
                 attributes = if (criteria.attributes.isEmpty()) null else criteria.attributes.toList(),
                 archetype = criteria.archetype,
@@ -85,12 +85,12 @@ class CardSearchViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<CardSearchUiState> = combine(
-        _query, _category, _types, _races, _attributes, _archetype, _level, _cacheEmpty, _cards, _archetypeList, syncManager.syncState
+        _query, _category, _frameTypes, _races, _attributes, _archetype, _level, _cacheEmpty, _cards, _archetypeList, syncManager.syncState
     ) { params ->
         CardSearchUiState(
             query = params[0] as String,
             category = params[1] as String?,
-            types = params[2] as Set<String>,
+            frameTypes = params[2] as Set<String>,
             races = params[3] as Set<String>,
             attributes = params[4] as Set<String>,
             archetype = params[5] as String?,
@@ -116,15 +116,15 @@ class CardSearchViewModel @Inject constructor(
         if (_category.value != category) {
             _category.value = category
             // Clear granular filters that might not apply
-            _types.value = emptySet()
+            _frameTypes.value = emptySet()
             _races.value = emptySet()
             _attributes.value = emptySet()
             _level.value = null
         }
     }
 
-    fun toggleType(type: String) {
-        _types.value = if (_types.value.contains(type)) _types.value - type else _types.value + type
+    fun toggleFrameType(frameType: String) {
+        _frameTypes.value = if (_frameTypes.value.contains(frameType)) _frameTypes.value - frameType else _frameTypes.value + frameType
     }
 
     fun toggleAttribute(attribute: String) {
@@ -145,7 +145,7 @@ class CardSearchViewModel @Inject constructor(
 
     fun clearFilters() {
         _category.value = null
-        _types.value = emptySet()
+        _frameTypes.value = emptySet()
         _races.value = emptySet()
         _attributes.value = emptySet()
         _archetype.value = null
@@ -153,20 +153,21 @@ class CardSearchViewModel @Inject constructor(
     }
 
     fun applyInitialFilters(type: String?, race: String?, attribute: String?, archetype: String?) {
-        // Map granular type back to category if possible
         if (type != null) {
             when {
-                type.contains("Spell") -> {
+                type.contains("Spell", ignoreCase = true) -> {
                     _category.value = "Spell"
                     if (race != null) _races.value = setOf(race)
                 }
-                type.contains("Trap") -> {
+                type.contains("Trap", ignoreCase = true) -> {
                     _category.value = "Trap"
                     if (race != null) _races.value = setOf(race)
                 }
                 else -> {
                     _category.value = "Monster"
-                    _types.value = setOf(type)
+                    // Map "XYZ Monster" -> "xyz", etc.
+                    val mapped = mapTypeToFrameType(type)
+                    if (mapped != null) _frameTypes.value = setOf(mapped)
                     if (race != null) _races.value = setOf(race)
                     if (attribute != null) _attributes.value = setOf(attribute)
                 }
@@ -176,6 +177,20 @@ class CardSearchViewModel @Inject constructor(
             if (attribute != null) _attributes.value = setOf(attribute)
         }
         if (archetype != null) _archetype.value = archetype
+    }
+    
+    private fun mapTypeToFrameType(type: String): String? {
+        val t = type.lowercase()
+        return when {
+            t.contains("xyz") -> "xyz"
+            t.contains("synchro") -> "synchro"
+            t.contains("fusion") -> "fusion"
+            t.contains("link") -> "link"
+            t.contains("ritual") -> "ritual"
+            t.contains("normal") -> "normal"
+            t.contains("effect") -> "effect"
+            else -> null
+        }
     }
 
     private fun checkCache() {

@@ -93,15 +93,6 @@ fun CardSearchScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
 
-            // Quick filters
-            QuickFilterRow(
-                selectedTypes = state.types,
-                selectedAttributes = state.attributes,
-                onToggleType = viewModel::toggleType,
-                onToggleAttribute = viewModel::toggleAttribute,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-
             // Active filters chips
             FilterChipsRow(
                 state = state,
@@ -110,7 +101,7 @@ fun CardSearchScreen(
             )
 
             val noSearchActive = state.query.isBlank() && state.category == null && 
-                               state.types.isEmpty() && state.races.isEmpty() && 
+                               state.frameTypes.isEmpty() && state.races.isEmpty() && 
                                state.attributes.isEmpty() && state.archetype == null && 
                                state.level == null
 
@@ -160,7 +151,7 @@ fun CardSearchScreen(
                 noSearchActive -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = stringResource(R.string.search_prompt),
+                            text = "Enter card name or use filters to search",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -211,7 +202,7 @@ fun CardSearchScreen(
             state = state,
             onDismiss = { showFilterSheet = false },
             onCategoryChange = viewModel::onCategoryChange,
-            onToggleType = viewModel::toggleType,
+            onToggleFrameType = viewModel::toggleFrameType,
             onToggleRace = viewModel::toggleRace,
             onToggleAttribute = viewModel::toggleAttribute,
             onArchetypeChange = viewModel::onArchetypeChange,
@@ -222,68 +213,6 @@ fun CardSearchScreen(
 }
 
 @Composable
-private fun QuickFilterRow(
-    selectedTypes: Set<String>,
-    selectedAttributes: Set<String>,
-    onToggleType: (String) -> Unit,
-    onToggleAttribute: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val quickFilters = remember {
-        listOf(
-            QuickFilterItem("DARK", "DARK", isAttribute = true, R.drawable.ic_attr_dark),
-            QuickFilterItem("LIGHT", "LIGHT", isAttribute = true, R.drawable.ic_attr_light),
-            QuickFilterItem("FIRE", "FIRE", isAttribute = true, R.drawable.ic_attr_fire),
-            QuickFilterItem("WATER", "WATER", isAttribute = true, R.drawable.ic_attr_water),
-            QuickFilterItem("EARTH", "EARTH", isAttribute = true, R.drawable.ic_attr_earth),
-            QuickFilterItem("WIND", "WIND", isAttribute = true, R.drawable.ic_attr_wind),
-            QuickFilterItem("Spell", "Spell Card", isAttribute = false, R.drawable.ic_type_spell),
-            QuickFilterItem("Trap", "Trap Card", isAttribute = false, R.drawable.ic_type_trap),
-        )
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        quickFilters.forEach { filter ->
-            val isSelected = if (filter.isAttribute) {
-                selectedAttributes.contains(filter.value)
-            } else {
-                selectedTypes.contains(filter.value)
-            }
-
-            FilterChip(
-                selected = isSelected,
-                onClick = {
-                    if (filter.isAttribute) onToggleAttribute(filter.value)
-                    else onToggleType(filter.value)
-                },
-                label = { Text(filter.label) },
-                leadingIcon = {
-                    Icon(
-                        painter = painterResource(id = filter.iconRes),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = Color.Unspecified
-                    )
-                }
-            )
-        }
-    }
-}
-
-private data class QuickFilterItem(
-    val label: String,
-    val value: String,
-    val isAttribute: Boolean,
-    val iconRes: Int
-)
-
-@Composable
 private fun FilterChipsRow(
     state: CardSearchUiState,
     onClearFilters: () -> Unit,
@@ -291,7 +220,7 @@ private fun FilterChipsRow(
 ) {
     val activeFilters = mutableListOf<String>()
     state.category?.let { activeFilters.add(it) }
-    activeFilters.addAll(state.types)
+    activeFilters.addAll(state.frameTypes)
     activeFilters.addAll(state.races)
     activeFilters.addAll(state.attributes)
     state.archetype?.let { activeFilters.add(it) }
@@ -331,7 +260,7 @@ private fun FilterSheet(
     state: CardSearchUiState,
     onDismiss: () -> Unit,
     onCategoryChange: (String?) -> Unit,
-    onToggleType: (String) -> Unit,
+    onToggleFrameType: (String) -> Unit,
     onToggleRace: (String) -> Unit,
     onToggleAttribute: (String) -> Unit,
     onArchetypeChange: (String?) -> Unit,
@@ -342,17 +271,22 @@ private fun FilterSheet(
 
     val monsterRaces = remember {
         listOf(
-            "Warrior", "Spellcaster", "Dragon", "Zombie", "Fiend", 
-            "Machine", "Cyberse", "Beast", "Beast-Warrior", "Wyrm",
-            "Psychic", "Insect", "Plant", "Rock", "Fairy", "Fish",
-            "Sea Serpent", "Aqua", "Pyro", "Thunder", "Reptile",
-            "Winged Beast", "Dinosaur", "Divine-Beast"
+            "Aqua", "Beast", "Beast-Warrior", "Creator-God", "Cyberse", "Dinosaur", 
+            "Divine-Beast", "Dragon", "Fairy", "Fiend", "Fish", "Insect", 
+            "Machine", "Plant", "Psychic", "Pyro", "Reptile", "Rock", 
+            "Sea Serpent", "Spellcaster", "Thunder", "Warrior", "Winged Beast", 
+            "Wyrm", "Zombie"
         )
     }
     val monsterMechanics = remember {
-        listOf(
-            "Normal Monster", "Effect Monster", "Fusion Monster", "Synchro Monster", 
-            "XYZ Monster", "Link Monster", "Ritual Monster", "Pendulum Effect Monster"
+        mapOf(
+            "Normal" to "normal",
+            "Effect" to "effect",
+            "Fusion" to "fusion",
+            "Synchro" to "synchro",
+            "XYZ" to "xyz",
+            "Link" to "link",
+            "Ritual" to "ritual"
         )
     }
     val spellSubtypes = remember { listOf("Normal", "Quick-Play", "Continuous", "Equip", "Field", "Ritual") }
@@ -371,13 +305,20 @@ private fun FilterSheet(
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
-            // Category Dropdown (Broad Type)
-            FilterDropdown(
-                label = "Category",
-                selected = state.category,
-                options = listOf("Monster", "Spell", "Trap"),
-                onSelect = onCategoryChange
-            )
+            // Category Chips (3 options)
+            Text(text = "Category", style = MaterialTheme.typography.labelMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("Monster", "Spell", "Trap").forEach { cat ->
+                    FilterChip(
+                        selected = state.category == cat,
+                        onClick = { onCategoryChange(if (state.category == cat) null else cat) },
+                        label = { Text(cat) }
+                    )
+                }
+            }
 
             Spacer(Modifier.height(16.dp))
 
@@ -409,7 +350,12 @@ private fun FilterSheet(
             // Conditional Filters based on Category
             when (state.category) {
                 "Monster" -> {
-                    FilterGroup(label = "Mechanics", options = monsterMechanics, selected = state.types, onToggle = onToggleType)
+                    FilterGroup(
+                        label = "Mechanics", 
+                        options = monsterMechanics.keys.toList(), 
+                        selected = monsterMechanics.filter { it.value in state.frameTypes }.keys, 
+                        onToggle = { monsterMechanics[it]?.let { ft -> onToggleFrameType(ft) } }
+                    )
                     FilterGroup(label = "Race", options = monsterRaces, selected = state.races, onToggle = onToggleRace)
                     FilterGroup(label = "Attribute", options = listOf("LIGHT", "DARK", "WATER", "FIRE", "EARTH", "WIND", "DIVINE"), selected = state.attributes, onToggle = onToggleAttribute)
                     

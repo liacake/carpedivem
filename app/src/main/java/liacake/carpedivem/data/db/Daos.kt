@@ -13,11 +13,11 @@ interface CardDao {
         WHERE (name LIKE '%' || :query || '%' OR :query = '')
         AND (
             :category IS NULL OR
-            (:category = 'Monster' AND type NOT LIKE '%Spell%' AND type NOT LIKE '%Trap%' AND type NOT LIKE '%Skill%' AND type NOT LIKE '%Token%') OR
-            (:category = 'Spell' AND type = 'Spell Card') OR
-            (:category = 'Trap' AND type = 'Trap Card')
+            (:category = 'Monster' AND frameType NOT IN ('spell', 'trap', 'skill', 'token')) OR
+            (:category = 'Spell' AND frameType = 'spell') OR
+            (:category = 'Trap' AND frameType = 'trap')
         )
-        AND (:types IS NULL OR type IN (:types))
+        AND (:frameTypes IS NULL OR frameType IN (:frameTypes))
         AND (:races IS NULL OR race IN (:races))
         AND (:attributes IS NULL OR attribute IN (:attributes))
         AND (:archetype IS NULL OR archetype = :archetype)
@@ -27,7 +27,7 @@ interface CardDao {
     fun searchCards(
         query: String,
         category: String? = null,
-        types: List<String>? = null,
+        frameTypes: List<String>? = null,
         races: List<String>? = null,
         attributes: List<String>? = null,
         archetype: String? = null,

@@ -25,13 +25,13 @@ class CardRepository @Inject constructor(
     fun searchCards(
         query: String,
         category: String? = null,
-        types: List<String>? = null,
+        frameTypes: List<String>? = null,
         races: List<String>? = null,
         attributes: List<String>? = null,
         archetype: String? = null,
         level: Int? = null
     ): Flow<List<YgoCard>> =
-        dao.searchCards(query, category, types, races, attributes, archetype, level)
+        dao.searchCards(query, category, frameTypes, races, attributes, archetype, level)
             .map { entities -> entities.map { it.toModel() } }
 
     suspend fun getUniqueArchetypes(): List<String> = dao.getUniqueArchetypes()
