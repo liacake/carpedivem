@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -87,72 +88,130 @@ fun CardDetailScreen(
     if (state.showDeckPicker) {
         DeckPickerDialog(
             decks = state.decks,
+            isExtraDeckMonster = state.card?.let { isExtraDeckMonster(it) } ?: false,
             onDismiss = viewModel::dismissDeckPicker,
-            onSelect = { deckId, zone -> viewModel.addToDeck(deckId, zone) }
+            onSelect = { deckId, zone, quantity -> 
+                viewModel.addToDeck(deckId, zone, quantity) 
+            },
+            onCreateAndSelect = { name, zone, quantity ->
+                viewModel.createDeckAndAddCard(name, zone, quantity)
+            }
         )
     }
+}
+
+private fun isExtraDeckMonster(card: YgoCard): Boolean {
+    val type = card.type.lowercase()
+    return type.contains("fusion") || type.contains("synchro") || 
+           type.contains("xyz") || type.contains("link")
 }
 
 @Composable
 private fun DeckPickerDialog(
     decks: List<DeckEntity>,
+    isExtraDeckMonster: Boolean,
     onDismiss: () -> Unit,
-    onSelect: (Long, String) -> Unit,
+    onSelect: (Long, String, Int) -> Unit,
+    onCreateAndSelect: (String, String, Int) -> Unit,
 ) {
-    var selectedDeckId by remember { mutableStateOf<Long?>(null) }
-    var selectedZone by remember { mutableStateOf("main") }
+    var selectedDeckId by remember { mutableStateOf<Long?>(decks.firstOrNull()?.id) }
+    var newDeckName by remember { mutableStateOf("") }
+    var isSideDeck by remember { mutableStateOf(false) }
+    var quantity by remember { mutableIntStateOf(1) }
+
+    val zone = if (isSideDeck) "side" else if (isExtraDeckMonster) "extra" else "main"
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add to Deck") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (decks.isEmpty()) {
-                    Text("No decks found. Please create a deck first.")
-                } else {
-                    Text("Select Deck", style = MaterialTheme.typography.labelMedium)
-                    // Simple dropdown-like list for decks
+                // Quantity Control
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    IconButton(onClick = { if (quantity > 1) quantity-- }) {
+                        Icon(Icons.Default.Remove, contentDescription = "Decrease")
+                    }
+                    Text(
+                        text = quantity.toString(),
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    IconButton(onClick = { if (quantity < 3) quantity++ }) {
+                        Icon(Icons.Default.Add, contentDescription = "Increase")
+                    }
+                }
+
+                // Side Deck Checkbox
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Checkbox(checked = isSideDeck, onCheckedChange = { isSideDeck = it })
+                    Text("Add to Side Deck", modifier = Modifier.padding(start = 8.dp))
+                }
+
+                HorizontalDivider()
+
+                Text("Select Deck", style = MaterialTheme.typography.labelMedium)
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 200.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
                     decks.forEach { deck ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { selectedDeckId = deck.id }
+                                .clickable { 
+                                    selectedDeckId = deck.id
+                                    newDeckName = ""
+                                }
                                 .padding(vertical = 4.dp)
                         ) {
-                            RadioButton(selected = selectedDeckId == deck.id, onClick = { selectedDeckId = deck.id })
+                            RadioButton(
+                                selected = selectedDeckId == deck.id && newDeckName.isEmpty(),
+                                onClick = { 
+                                    selectedDeckId = deck.id
+                                    newDeckName = ""
+                                }
+                            )
                             Text(deck.name, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
-
-                    Spacer(Modifier.height(8.dp))
-                    Text("Select Zone", style = MaterialTheme.typography.labelMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ZoneChip(label = "Main", selected = selectedZone == "main", onClick = { selectedZone = "main" })
-                        ZoneChip(label = "Extra", selected = selectedZone == "extra", onClick = { selectedZone = "extra" })
-                        ZoneChip(label = "Side", selected = selectedZone == "side", onClick = { selectedZone = "side" })
-                    }
                 }
+
+                OutlinedTextField(
+                    value = newDeckName,
+                    onValueChange = { 
+                        newDeckName = it
+                        if (it.isNotEmpty()) selectedDeckId = null
+                    },
+                    label = { Text("Or create new deck") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
             TextButton(
-                enabled = selectedDeckId != null,
-                onClick = { selectedDeckId?.let { onSelect(it, selectedZone) } }
+                enabled = selectedDeckId != null || newDeckName.isNotBlank(),
+                onClick = {
+                    if (newDeckName.isNotBlank()) {
+                        onCreateAndSelect(newDeckName, zone, quantity)
+                    } else {
+                        selectedDeckId?.let { onSelect(it, zone, quantity) }
+                    }
+                }
             ) { Text("Add") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
-}
-
-@Composable
-private fun ZoneChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label) }
     )
 }
 

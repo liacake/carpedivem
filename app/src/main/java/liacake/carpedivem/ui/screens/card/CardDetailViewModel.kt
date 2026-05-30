@@ -73,10 +73,22 @@ class CardDetailViewModel @Inject constructor(
         _showDeckPicker.value = false
     }
 
-    fun addToDeck(deckId: Long, zone: String) {
+    fun addToDeck(deckId: Long, zone: String, quantity: Int) {
         val cardId = _card.value?.id ?: return
         viewModelScope.launch {
-            val success = deckRepository.addCard(deckId, cardId, zone)
+            val success = deckRepository.addCard(deckId, cardId, zone, quantity)
+            _addResult.value = success
+            if (success) {
+                _showDeckPicker.value = false
+            }
+        }
+    }
+
+    fun createDeckAndAddCard(name: String, zone: String, quantity: Int) {
+        val cardId = _card.value?.id ?: return
+        viewModelScope.launch {
+            val deckId = deckRepository.createDeck(name.trim())
+            val success = deckRepository.addCard(deckId, cardId, zone, quantity)
             _addResult.value = success
             if (success) {
                 _showDeckPicker.value = false

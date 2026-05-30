@@ -33,17 +33,17 @@ class DeckRepository @Inject constructor(
     suspend fun deleteDeck(deck: DeckEntity) = dao.deleteDeck(deck)
 
     /** Add a card to a zone, respecting copy limits (3 total across all zones). */
-    suspend fun addCard(deckId: Long, cardId: Long, zone: String): Boolean {
+    suspend fun addCard(deckId: Long, cardId: Long, zone: String, quantity: Int = 1): Boolean {
         val existingInZone = dao.getDeckCard(deckId, cardId, zone)
         
         // Count total copies across all zones in this deck
         val totalCopies = dao.getDeckCards(deckId).first().filter { it.cardId == cardId }.sumOf { it.quantity }
         
-        return if (totalCopies < 3) {
+        return if (totalCopies + quantity <= 3) {
             if (existingInZone == null) {
-                dao.insertDeckCard(DeckCardEntity(deckId = deckId, cardId = cardId, zone = zone, quantity = 1))
+                dao.insertDeckCard(DeckCardEntity(deckId = deckId, cardId = cardId, zone = zone, quantity = quantity))
             } else {
-                dao.updateDeckCard(existingInZone.copy(quantity = existingInZone.quantity + 1))
+                dao.updateDeckCard(existingInZone.copy(quantity = existingInZone.quantity + quantity))
             }
             true
         } else false

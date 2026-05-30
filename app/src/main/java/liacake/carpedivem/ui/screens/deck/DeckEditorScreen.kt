@@ -1,20 +1,28 @@
 package liacake.carpedivem.ui.screens.deck
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -34,6 +42,7 @@ fun DeckEditorScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var showClearConfirm by remember { mutableStateOf(false) }
+    var isGridView by remember { mutableStateOf(false) }
 
     LaunchedEffect(deckId) { viewModel.loadDeck(deckId) }
 
@@ -80,6 +89,12 @@ fun DeckEditorScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { isGridView = !isGridView }) {
+                        Icon(
+                            if (isGridView) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+                            contentDescription = if (isGridView) "List View" else "Grid View"
+                        )
+                    }
                     IconButton(onClick = { showClearConfirm = true }) {
                         Icon(Icons.Default.DeleteSweep, contentDescription = "Clear Deck")
                     }
@@ -98,50 +113,69 @@ fun DeckEditorScreen(
                 CircularProgressIndicator()
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.padding(padding),
-                contentPadding = PaddingValues(bottom = 80.dp),
-            ) {
-                item {
-                    DeckZoneHeader(
-                        title = stringResource(R.string.deck_main),
-                        count = state.mainDeck.sumOf { it.first.quantity },
-                    )
+            if (isGridView) {
+                val allCards = state.mainDeck + state.extraDeck + state.sideDeck
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 80.dp),
+                    modifier = Modifier.padding(padding).fillMaxSize(),
+                    contentPadding = PaddingValues(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(allCards, key = { it.first.id }) { (entity, card) ->
+                        DeckCardGridItem(
+                            card = card,
+                            quantity = entity.quantity,
+                            onClick = { /* Could navigate to detail */ }
+                        )
+                    }
                 }
-                items(state.mainDeck, key = { it.first.id }) { (entity, card) ->
-                    DeckCardRow(
-                        entity = entity,
-                        card = card,
-                        onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) }
-                    )
-                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.padding(padding),
+                    contentPadding = PaddingValues(bottom = 80.dp),
+                ) {
+                    item {
+                        DeckZoneHeader(
+                            title = stringResource(R.string.deck_main),
+                            count = state.mainDeck.sumOf { it.first.quantity },
+                        )
+                    }
+                    items(state.mainDeck, key = { it.first.id }) { (entity, card) ->
+                        DeckCardRow(
+                            entity = entity,
+                            card = card,
+                            onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) }
+                        )
+                    }
 
-                item {
-                    DeckZoneHeader(
-                        title = stringResource(R.string.deck_extra),
-                        count = state.extraDeck.sumOf { it.first.quantity },
-                    )
-                }
-                items(state.extraDeck, key = { it.first.id }) { (entity, card) ->
-                    DeckCardRow(
-                        entity = entity,
-                        card = card,
-                        onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) }
-                    )
-                }
+                    item {
+                        DeckZoneHeader(
+                            title = stringResource(R.string.deck_extra),
+                            count = state.extraDeck.sumOf { it.first.quantity },
+                        )
+                    }
+                    items(state.extraDeck, key = { it.first.id }) { (entity, card) ->
+                        DeckCardRow(
+                            entity = entity,
+                            card = card,
+                            onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) }
+                        )
+                    }
 
-                item {
-                    DeckZoneHeader(
-                        title = stringResource(R.string.deck_side),
-                        count = state.sideDeck.sumOf { it.first.quantity },
-                    )
-                }
-                items(state.sideDeck, key = { it.first.id }) { (entity, card) ->
-                    DeckCardRow(
-                        entity = entity,
-                        card = card,
-                        onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) }
-                    )
+                    item {
+                        DeckZoneHeader(
+                            title = stringResource(R.string.deck_side),
+                            count = state.sideDeck.sumOf { it.first.quantity },
+                        )
+                    }
+                    items(state.sideDeck, key = { it.first.id }) { (entity, card) ->
+                        DeckCardRow(
+                            entity = entity,
+                            card = card,
+                            onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) }
+                        )
+                    }
                 }
             }
         }
@@ -177,9 +211,27 @@ private fun DeckCardRow(
     card: YgoCard?,
     onUpdateQuantity: (Int) -> Unit,
 ) {
+    val backgroundColor = card?.let { getCardBackgroundColor(it.frameType) } ?: Color.Transparent
+    val isDark = card?.frameType?.lowercase() == "xyz"
+    val contentColor = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
+
     ListItem(
-        headlineContent = { Text(card?.name ?: entity.cardId.toString()) },
-        supportingContent = card?.let { { Text("${it.type} / ${it.race}") } },
+        modifier = Modifier.fillMaxWidth(),
+        colors = ListItemDefaults.colors(containerColor = backgroundColor.copy(alpha = 0.3f)),
+        headlineContent = { 
+            Text(
+                card?.name ?: entity.cardId.toString(),
+                color = contentColor
+            ) 
+        },
+        supportingContent = card?.let { 
+            { 
+                Text(
+                    "${it.type} / ${it.race}",
+                    color = contentColor.copy(alpha = 0.7f)
+                ) 
+            } 
+        },
         leadingContent = {
             val imageUrl = card?.cardImages?.firstOrNull()?.imageUrlCropped
             AsyncImage(
@@ -192,20 +244,77 @@ private fun DeckCardRow(
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onUpdateQuantity(-1) }) {
-                    Icon(Icons.Default.Remove, contentDescription = "Decrease")
+                    Icon(
+                        Icons.Default.Remove, 
+                        contentDescription = "Decrease",
+                        tint = contentColor
+                    )
                 }
                 Text(
                     "×${entity.quantity}",
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(horizontal = 4.dp),
+                    color = contentColor
                 )
                 IconButton(onClick = { onUpdateQuantity(1) }) {
-                    Icon(Icons.Default.Add, contentDescription = "Increase")
+                    Icon(
+                        Icons.Default.Add, 
+                        contentDescription = "Increase",
+                        tint = contentColor
+                    )
                 }
             }
         }
     )
     HorizontalDivider(thickness = 0.5.dp)
+}
+
+@Composable
+private fun DeckCardGridItem(
+    card: YgoCard?,
+    quantity: Int,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .aspectRatio(0.71f)
+            .clickable(onClick = onClick)
+    ) {
+        val imageUrl = card?.cardImages?.firstOrNull()?.imageUrlSmall
+        AsyncImage(
+            model = imageUrl,
+            contentDescription = card?.name,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // Quantity badge
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            shape = RectangleShape,
+            modifier = Modifier.align(Alignment.TopEnd)
+        ) {
+            Text(
+                text = "x$quantity",
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+            )
+        }
+    }
+}
+
+private fun getCardBackgroundColor(frameType: String): Color {
+    return when (frameType.lowercase()) {
+        "normal" -> Color(0xFFFDE68A)
+        "effect" -> Color(0xFFFDBA74)
+        "spell" -> Color(0xFF99F6E4)
+        "trap" -> Color(0xFFF9A8D4)
+        "xyz" -> Color(0xFF1F2937)
+        "synchro" -> Color(0xFFF3F4F6)
+        "fusion" -> Color(0xFFDDD6FE)
+        "link" -> Color(0xFF93C5FD)
+        "ritual" -> Color(0xFFBFDBFE)
+        else -> Color.Transparent
+    }
 }
 
 // Needed for the SelectionContainer import
