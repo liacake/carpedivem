@@ -69,6 +69,26 @@ class DeckRepository @Inject constructor(
         dao.clearDeckCards(deckId)
     }
 
+    suspend fun importYdk(name: String, ydk: String): Long {
+        val deckId = createDeck(name)
+        val (main, extra, side) = parseYdk(ydk)
+        
+        val entities = mutableListOf<DeckCardEntity>()
+        
+        fun addToList(ids: List<Long>, zone: String) {
+            ids.groupBy { it }.forEach { (id, copies) ->
+                entities.add(DeckCardEntity(deckId = deckId, cardId = id, zone = zone, quantity = copies.size))
+            }
+        }
+        
+        addToList(main, "main")
+        addToList(extra, "extra")
+        addToList(side, "side")
+        
+        entities.forEach { dao.insertDeckCard(it) }
+        return deckId
+    }
+
     // ── YDK Export ─────────────────────────────────────────────────────────────
 
     /**

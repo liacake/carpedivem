@@ -40,6 +40,15 @@ class DeckListViewModel @Inject constructor(
         }
     }
 
+    fun importDeck(name: String, ydk: String, onImported: (Long) -> Unit) {
+        if (name.isBlank() || ydk.isBlank()) return
+        viewModelScope.launch {
+            val id = deckRepository.importYdk(name.trim(), ydk.trim())
+            _showDialog.value = false
+            onImported(id)
+        }
+    }
+
     fun deleteDeck(deck: DeckEntity) {
         viewModelScope.launch { deckRepository.deleteDeck(deck) }
     }

@@ -73,7 +73,10 @@ fun DeckListScreen(
 
     if (state.showCreateDialog) {
         CreateDeckDialog(
-            onConfirm = { name -> viewModel.createDeck(name, onDeckClick) },
+            onConfirm = { name, ydk -> 
+                if (ydk.isBlank()) viewModel.createDeck(name, onDeckClick)
+                else viewModel.importDeck(name, ydk, onDeckClick)
+            },
             onDismiss = viewModel::dismissCreateDialog,
         )
     }
@@ -139,23 +142,37 @@ private fun DeckItem(
 
 @Composable
 private fun CreateDeckDialog(
-    onConfirm: (String) -> Unit,
+    onConfirm: (String, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
+    var ydk by remember { mutableStateOf("") }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.deck_new)) },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.deck_name_hint)) },
-                singleLine = true,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.deck_name_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                
+                OutlinedTextField(
+                    value = ydk,
+                    onValueChange = { ydk = it },
+                    label = { Text("YDK Data (Optional)") },
+                    placeholder = { Text("#main\n12345678\n...") },
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 5
+                )
+            }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) {
+            TextButton(onClick = { onConfirm(name, ydk) }, enabled = name.isNotBlank()) {
                 Text(stringResource(R.string.deck_create))
             }
         },

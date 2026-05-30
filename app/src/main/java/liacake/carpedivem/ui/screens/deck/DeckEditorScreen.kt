@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -16,7 +17,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,6 +39,7 @@ fun DeckEditorScreen(
     deckId: Long,
     onBack: () -> Unit,
     onSearchCard: () -> Unit,
+    onCardClick: (Long) -> Unit,
     viewModel: DeckEditorViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -89,6 +91,13 @@ fun DeckEditorScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = viewModel::toggleSort) {
+                        Icon(
+                            Icons.Default.Sort,
+                            contentDescription = "Sort Deck",
+                            tint = if (state.isSorted) MaterialTheme.colorScheme.primary else LocalContentColor.current
+                        )
+                    }
                     IconButton(onClick = { isGridView = !isGridView }) {
                         Icon(
                             if (isGridView) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
@@ -114,7 +123,6 @@ fun DeckEditorScreen(
             }
         } else {
             if (isGridView) {
-                val allCards = state.mainDeck + state.extraDeck + state.sideDeck
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 80.dp),
                     modifier = Modifier.padding(padding).fillMaxSize(),
@@ -122,11 +130,45 @@ fun DeckEditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(allCards, key = { it.first.id }) { (entity, card) ->
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        DeckZoneHeader(
+                            title = stringResource(R.string.deck_main),
+                            count = state.mainDeck.sumOf { it.first.quantity },
+                        )
+                    }
+                    items(state.mainDeck, key = { "grid_main_${it.first.id}" }) { (entity, card) ->
                         DeckCardGridItem(
                             card = card,
                             quantity = entity.quantity,
-                            onClick = { /* Could navigate to detail */ }
+                            onClick = { card?.let { onCardClick(it.id) } }
+                        )
+                    }
+
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        DeckZoneHeader(
+                            title = stringResource(R.string.deck_extra),
+                            count = state.extraDeck.sumOf { it.first.quantity },
+                        )
+                    }
+                    items(state.extraDeck, key = { "grid_extra_${it.first.id}" }) { (entity, card) ->
+                        DeckCardGridItem(
+                            card = card,
+                            quantity = entity.quantity,
+                            onClick = { card?.let { onCardClick(it.id) } }
+                        )
+                    }
+
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        DeckZoneHeader(
+                            title = stringResource(R.string.deck_side),
+                            count = state.sideDeck.sumOf { it.first.quantity },
+                        )
+                    }
+                    items(state.sideDeck, key = { "grid_side_${it.first.id}" }) { (entity, card) ->
+                        DeckCardGridItem(
+                            card = card,
+                            quantity = entity.quantity,
+                            onClick = { card?.let { onCardClick(it.id) } }
                         )
                     }
                 }
@@ -145,7 +187,8 @@ fun DeckEditorScreen(
                         DeckCardRow(
                             entity = entity,
                             card = card,
-                            onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) }
+                            onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) },
+                            onClick = { card?.let { onCardClick(it.id) } }
                         )
                     }
 
@@ -159,7 +202,8 @@ fun DeckEditorScreen(
                         DeckCardRow(
                             entity = entity,
                             card = card,
-                            onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) }
+                            onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) },
+                            onClick = { card?.let { onCardClick(it.id) } }
                         )
                     }
 
@@ -173,7 +217,8 @@ fun DeckEditorScreen(
                         DeckCardRow(
                             entity = entity,
                             card = card,
-                            onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) }
+                            onUpdateQuantity = { delta -> viewModel.updateQuantity(entity, delta) },
+                            onClick = { card?.let { onCardClick(it.id) } }
                         )
                     }
                 }
@@ -210,13 +255,14 @@ private fun DeckCardRow(
     entity: DeckCardEntity,
     card: YgoCard?,
     onUpdateQuantity: (Int) -> Unit,
+    onClick: () -> Unit,
 ) {
     val backgroundColor = card?.let { getCardBackgroundColor(it.frameType) } ?: Color.Transparent
     val isDark = card?.frameType?.lowercase() == "xyz"
     val contentColor = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
 
     ListItem(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = backgroundColor.copy(alpha = 0.3f)),
         headlineContent = { 
             Text(

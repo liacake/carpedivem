@@ -120,7 +120,7 @@ fun YgoNavHost(
                     val race = backStackEntry.arguments?.getString("race")
                     val attribute = backStackEntry.arguments?.getString("attribute")
                     val archetype = backStackEntry.arguments?.getString("archetype")
-                    
+
                     CardSearchScreen(
                         onCardClick = { cardId ->
                             navController.navigate(Screen.CardDetail.createRoute(cardId))
