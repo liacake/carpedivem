@@ -32,7 +32,22 @@ import liacake.carpedivem.ui.screens.settings.SettingsScreen
 import liacake.carpedivem.ui.screens.tools.ToolsScreen
 
 sealed class Screen(val route: String) {
-    data object CardSearch : Screen("cards")
+    data object CardSearch : Screen("cards?type={type}&race={race}&attribute={attribute}&archetype={archetype}") {
+        fun createRoute(
+            type: String? = null,
+            race: String? = null,
+            attribute: String? = null,
+            archetype: String? = null
+        ): String {
+            val params = listOfNotNull(
+                type?.let { "type=$it" },
+                race?.let { "race=$it" },
+                attribute?.let { "attribute=$it" },
+                archetype?.let { "archetype=$it" }
+            ).joinToString("&")
+            return if (params.isEmpty()) "cards" else "cards?$params"
+        }
+    }
     data object CardDetail : Screen("cards/{cardId}") {
         fun createRoute(cardId: Long) = "cards/$cardId"
     }
@@ -92,11 +107,28 @@ fun YgoNavHost(
                 startDestination = Screen.CardSearch.route,
                 modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
             ) {
-                composable(Screen.CardSearch.route) {
+                composable(
+                    route = Screen.CardSearch.route,
+                    arguments = listOf(
+                        navArgument("type") { type = NavType.StringType; nullable = true },
+                        navArgument("race") { type = NavType.StringType; nullable = true },
+                        navArgument("attribute") { type = NavType.StringType; nullable = true },
+                        navArgument("archetype") { type = NavType.StringType; nullable = true }
+                    )
+                ) { backStackEntry ->
+                    val type = backStackEntry.arguments?.getString("type")
+                    val race = backStackEntry.arguments?.getString("race")
+                    val attribute = backStackEntry.arguments?.getString("attribute")
+                    val archetype = backStackEntry.arguments?.getString("archetype")
+                    
                     CardSearchScreen(
                         onCardClick = { cardId ->
                             navController.navigate(Screen.CardDetail.createRoute(cardId))
-                        }
+                        },
+                        initialType = type,
+                        initialRace = race,
+                        initialAttribute = attribute,
+                        initialArchetype = archetype
                     )
                 }
                 composable(
@@ -107,7 +139,11 @@ fun YgoNavHost(
                     CardDetailScreen(
                         cardId = cardId,
                         onBack = { navController.popBackStack() },
-                        onAddToDeck = { /* TODO: show deck picker dialog */ },
+                        onSearchFilter = { type, race, attribute, archetype ->
+                            navController.navigate(Screen.CardSearch.createRoute(type, race, attribute, archetype)) {
+                                popUpTo(Screen.CardSearch.route) { inclusive = true }
+                            }
+                        }
                     )
                 }
                 composable(Screen.DeckList.route) {

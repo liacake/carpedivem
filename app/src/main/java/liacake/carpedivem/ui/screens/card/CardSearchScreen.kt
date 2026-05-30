@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,16 +35,25 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import liacake.carpedivem.R
 import liacake.carpedivem.data.model.YgoCard
+import androidx.compose.material.icons.automirrored.filled.ViewList
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CardSearchScreen(
     onCardClick: (Long) -> Unit,
+    initialType: String? = null,
+    initialRace: String? = null,
+    initialAttribute: String? = null,
+    initialArchetype: String? = null,
     viewModel: CardSearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
     var showFilterSheet by remember { mutableStateOf(false) }
     var isGridView by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialType, initialRace, initialAttribute, initialArchetype) {
+        viewModel.applyInitialFilters(initialType, initialRace, initialAttribute, initialArchetype)
+    }
 
     Scaffold(
         topBar = {
@@ -54,7 +62,7 @@ fun CardSearchScreen(
                 actions = {
                     IconButton(onClick = { isGridView = !isGridView }) {
                         Icon(
-                            imageVector = if (isGridView) Icons.Default.ViewList else Icons.Default.GridView,
+                            imageVector = if (isGridView) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
                             contentDescription = if (isGridView) "Switch to List View" else "Switch to Grid View"
                         )
                     }
@@ -89,8 +97,8 @@ fun CardSearchScreen(
 
             // Quick filters
             QuickFilterRow(
-                selectedType = state.type,
-                selectedAttribute = state.attribute,
+                selectedTypes = state.types,
+                selectedAttributes = state.attributes,
                 onToggleType = viewModel::toggleType,
                 onToggleAttribute = viewModel::toggleAttribute,
                 modifier = Modifier.padding(bottom = 4.dp)
@@ -103,9 +111,9 @@ fun CardSearchScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
 
-            val noSearchActive = state.query.isBlank() && state.type == null && 
-                               state.race == null && state.attribute == null && 
-                               state.level == null
+            val noSearchActive = state.query.isBlank() && state.types.isEmpty() && 
+                               state.races.isEmpty() && state.attributes.isEmpty() && 
+                               state.archetype == null && state.level == null
 
             when {
                 state.isLoading -> {
@@ -203,9 +211,10 @@ fun CardSearchScreen(
         FilterSheet(
             state = state,
             onDismiss = { showFilterSheet = false },
-            onTypeChange = viewModel::toggleType,
-            onRaceChange = viewModel::onRaceChange,
-            onAttributeChange = viewModel::toggleAttribute,
+            onToggleType = viewModel::toggleType,
+            onToggleRace = viewModel::toggleRace,
+            onToggleAttribute = viewModel::toggleAttribute,
+            onArchetypeChange = viewModel::onArchetypeChange,
             onLevelChange = viewModel::onLevelChange,
             onClearAll = viewModel::clearFilters
         )
@@ -214,8 +223,8 @@ fun CardSearchScreen(
 
 @Composable
 private fun QuickFilterRow(
-    selectedType: String?,
-    selectedAttribute: String?,
+    selectedTypes: Set<String>,
+    selectedAttributes: Set<String>,
     onToggleType: (String) -> Unit,
     onToggleAttribute: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -242,9 +251,9 @@ private fun QuickFilterRow(
     ) {
         quickFilters.forEach { filter ->
             val isSelected = if (filter.isAttribute) {
-                selectedAttribute == filter.value
+                selectedAttributes.contains(filter.value)
             } else {
-                selectedType == filter.value
+                selectedTypes.contains(filter.value)
             }
 
             FilterChip(
@@ -280,12 +289,12 @@ private fun FilterChipsRow(
     onClearFilters: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val activeFilters = listOfNotNull(
-        state.type,
-        state.race,
-        state.attribute,
-        state.level?.let { "Level $it" }
-    )
+    val activeFilters = mutableListOf<String>()
+    activeFilters.addAll(state.types)
+    activeFilters.addAll(state.races)
+    activeFilters.addAll(state.attributes)
+    state.archetype?.let { activeFilters.add(it) }
+    state.level?.let { activeFilters.add("Level $it") }
 
     if (activeFilters.isNotEmpty()) {
         Row(
@@ -315,17 +324,28 @@ private fun FilterChipsRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun FilterSheet(
     state: CardSearchUiState,
     onDismiss: () -> Unit,
-    onTypeChange: (String?) -> Unit,
-    onRaceChange: (String?) -> Unit,
-    onAttributeChange: (String?) -> Unit,
+    onToggleType: (String) -> Unit,
+    onToggleRace: (String) -> Unit,
+    onToggleAttribute: (String) -> Unit,
+    onArchetypeChange: (String?) -> Unit,
     onLevelChange: (Int?) -> Unit,
     onClearAll: () -> Unit,
 ) {
+    val commonTypes = listOf(
+        "Normal Monster", "Effect Monster", "Spell Card", "Trap Card", 
+        "Fusion Monster", "Synchro Monster", "XYZ Monster", "Link Monster", 
+        "Ritual Monster", "Pendulum Effect Monster"
+    )
+    val commonRaces = listOf(
+        "Warrior", "Spellcaster", "Dragon", "Zombie", "Fiend", 
+        "Machine", "Cyberse", "Beast", "Beast-Warrior", "Wyrm"
+    )
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -339,18 +359,43 @@ private fun FilterSheet(
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
-            FilterDropdown(
-                label = stringResource(R.string.filter_type),
-                selected = state.type,
-                options = listOf("Monster", "Spell Card", "Trap Card", "Skill Card", "Token"),
-                onSelect = onTypeChange
+            // Archetype search
+            OutlinedTextField(
+                value = state.archetype ?: "",
+                onValueChange = { onArchetypeChange(if (it.isBlank()) null else it) },
+                label = { Text("Archetype") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                trailingIcon = {
+                    if (state.archetype != null) {
+                        IconButton(onClick = { onArchetypeChange(null) }) {
+                            Icon(Icons.Default.Clear, contentDescription = null)
+                        }
+                    }
+                }
             )
 
-            FilterDropdown(
-                label = stringResource(R.string.filter_attribute),
-                selected = state.attribute,
+            Spacer(Modifier.height(16.dp))
+
+            FilterGroup(
+                label = "Type",
+                options = commonTypes,
+                selected = state.types,
+                onToggle = onToggleType
+            )
+
+            FilterGroup(
+                label = "Race",
+                options = commonRaces,
+                selected = state.races,
+                onToggle = onToggleRace
+            )
+
+            FilterGroup(
+                label = "Attribute",
                 options = listOf("LIGHT", "DARK", "WATER", "FIRE", "EARTH", "WIND", "DIVINE"),
-                onSelect = onAttributeChange
+                selected = state.attributes,
+                onToggle = onToggleAttribute
             )
 
             FilterDropdown(
@@ -371,6 +416,31 @@ private fun FilterSheet(
                 }
             }
             Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilterGroup(
+    label: String,
+    options: List<String>,
+    selected: Set<String>,
+    onToggle: (String) -> Unit
+) {
+    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+        Text(text = label, style = MaterialTheme.typography.labelMedium)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            options.forEach { option ->
+                FilterChip(
+                    selected = selected.contains(option),
+                    onClick = { onToggle(option) },
+                    label = { Text(option) }
+                )
+            }
         }
     }
 }

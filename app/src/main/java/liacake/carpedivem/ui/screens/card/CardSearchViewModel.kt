@@ -13,9 +13,10 @@ import javax.inject.Inject
 
 data class CardSearchUiState(
     val query: String = "",
-    val type: String? = null,
-    val race: String? = null,
-    val attribute: String? = null,
+    val types: Set<String> = emptySet(),
+    val races: Set<String> = emptySet(),
+    val attributes: Set<String> = emptySet(),
+    val archetype: String? = null,
     val level: Int? = null,
     val cards: List<YgoCard> = emptyList(),
     val isLoading: Boolean = false,
@@ -31,61 +32,64 @@ class CardSearchViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
-    private val _type = MutableStateFlow<String?>(null)
-    private val _race = MutableStateFlow<String?>(null)
-    private val _attribute = MutableStateFlow<String?>(null)
+    private val _types = MutableStateFlow<Set<String>>(emptySet())
+    private val _races = MutableStateFlow<Set<String>>(emptySet())
+    private val _attributes = MutableStateFlow<Set<String>>(emptySet())
+    private val _archetype = MutableStateFlow<String?>(null)
     private val _level = MutableStateFlow<Int?>(null)
 
     private val _cacheEmpty = MutableStateFlow(false)
 
     private data class SearchCriteria(
         val query: String,
-        val type: String?,
-        val race: String?,
-        val attribute: String?,
+        val types: Set<String>,
+        val races: Set<String>,
+        val attributes: Set<String>,
+        val archetype: String?,
         val level: Int?
     )
 
     private val _cards: Flow<List<YgoCard>> = combine(
-        _query.debounce(300), _type, _race, _attribute, _level
-    ) { query, type, race, attribute, level ->
-        SearchCriteria(query, type, race, attribute, level)
+        _query.debounce(300), _types, _races, _attributes, _archetype, _level
+    ) { params ->
+        SearchCriteria(
+            query = params[0] as String,
+            types = params[1] as Set<String>,
+            races = params[2] as Set<String>,
+            attributes = params[3] as Set<String>,
+            archetype = params[4] as String?,
+            level = params[5] as Int?
+        )
     }.flatMapLatest { criteria ->
-        if (criteria.query.isBlank() && criteria.type == null && criteria.race == null && criteria.attribute == null && criteria.level == null) {
+        if (criteria.query.isBlank() && criteria.types.isEmpty() && criteria.races.isEmpty() && 
+            criteria.attributes.isEmpty() && criteria.archetype == null && criteria.level == null) {
             flowOf(emptyList())
         } else {
             cardRepository.searchCards(
                 query = criteria.query,
-                type = criteria.type,
-                race = criteria.race,
-                attribute = criteria.attribute,
+                types = if (criteria.types.isEmpty()) null else criteria.types.toList(),
+                races = if (criteria.races.isEmpty()) null else criteria.races.toList(),
+                attributes = if (criteria.attributes.isEmpty()) null else criteria.attributes.toList(),
+                archetype = criteria.archetype,
                 level = criteria.level
             )
         }
     }
 
     val uiState: StateFlow<CardSearchUiState> = combine(
-        _query, _type, _race, _attribute, _level, _cacheEmpty, _cards, syncManager.syncState
+        _query, _types, _races, _attributes, _archetype, _level, _cacheEmpty, _cards, syncManager.syncState
     ) { params ->
-        val query = params[0] as String
-        val type = params[1] as String?
-        val race = params[2] as String?
-        val attribute = params[3] as String?
-        val level = params[4] as Int?
-        val cacheEmpty = params[5] as Boolean
-        val cards = params[6] as List<YgoCard>
-        val syncState = params[7] as liacake.carpedivem.data.SyncState
-
         CardSearchUiState(
-            query = query,
-            type = type,
-            race = race,
-            attribute = attribute,
-            level = level,
-            cards = cards,
-            isLoading = syncState.isSyncing,
-            error = syncState.error,
-            cacheEmpty = cacheEmpty,
+            query = params[0] as String,
+            types = params[1] as Set<String>,
+            races = params[2] as Set<String>,
+            attributes = params[3] as Set<String>,
+            archetype = params[4] as String?,
+            level = params[5] as Int?,
+            cacheEmpty = params[6] as Boolean,
+            cards = params[7] as List<YgoCard>,
+            isLoading = (params[8] as liacake.carpedivem.data.SyncState).isSyncing,
+            error = (params[8] as liacake.carpedivem.data.SyncState).error,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CardSearchUiState())
 
@@ -97,16 +101,20 @@ class CardSearchViewModel @Inject constructor(
         _query.value = query
     }
 
-    fun toggleType(type: String?) {
-        _type.value = if (_type.value == type) null else type
+    fun toggleType(type: String) {
+        _types.value = if (_types.value.contains(type)) _types.value - type else _types.value + type
     }
 
-    fun toggleAttribute(attribute: String?) {
-        _attribute.value = if (_attribute.value == attribute) null else attribute
+    fun toggleAttribute(attribute: String) {
+        _attributes.value = if (_attributes.value.contains(attribute)) _attributes.value - attribute else _attributes.value + attribute
     }
 
-    fun onRaceChange(race: String?) {
-        _race.value = race
+    fun toggleRace(race: String) {
+        _races.value = if (_races.value.contains(race)) _races.value - race else _races.value + race
+    }
+    
+    fun onArchetypeChange(archetype: String?) {
+        _archetype.value = archetype
     }
 
     fun onLevelChange(level: Int?) {
@@ -114,10 +122,18 @@ class CardSearchViewModel @Inject constructor(
     }
 
     fun clearFilters() {
-        _type.value = null
-        _race.value = null
-        _attribute.value = null
+        _types.value = emptySet()
+        _races.value = emptySet()
+        _attributes.value = emptySet()
+        _archetype.value = null
         _level.value = null
+    }
+
+    fun applyInitialFilters(type: String?, race: String?, attribute: String?, archetype: String?) {
+        if (type != null) _types.value = setOf(type)
+        if (race != null) _races.value = setOf(race)
+        if (attribute != null) _attributes.value = setOf(attribute)
+        if (archetype != null) _archetype.value = archetype
     }
 
     private fun checkCache() {

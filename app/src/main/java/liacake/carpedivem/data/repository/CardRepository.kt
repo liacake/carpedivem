@@ -24,12 +24,13 @@ class CardRepository @Inject constructor(
     /** Search cached cards. Always returns from DB; call [syncAllCards] to warm cache. */
     fun searchCards(
         query: String,
-        type: String? = null,
-        race: String? = null,
-        attribute: String? = null,
+        types: List<String>? = null,
+        races: List<String>? = null,
+        attributes: List<String>? = null,
+        archetype: String? = null,
         level: Int? = null
     ): Flow<List<YgoCard>> =
-        dao.searchCards(query, type, race, attribute, level)
+        dao.searchCards(query, types, races, attributes, archetype, level)
             .map { entities -> entities.map { it.toModel() } }
 
     /** Get a single card – DB first, then network fallback. */

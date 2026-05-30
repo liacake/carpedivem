@@ -28,7 +28,7 @@ import liacake.carpedivem.data.model.YgoCard
 fun CardDetailScreen(
     cardId: Long,
     onBack: () -> Unit,
-    onAddToDeck: (YgoCard) -> Unit, // Legacy, we use VM now but keeping for signature if needed
+    onSearchFilter: (type: String?, race: String?, attribute: String?, archetype: String?) -> Unit,
     viewModel: CardDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -80,6 +80,7 @@ fun CardDetailScreen(
 
             state.card != null -> CardDetailContent(
                 card = state.card!!,
+                onFilterClick = onSearchFilter,
                 modifier = Modifier.padding(padding),
             )
         }
@@ -216,7 +217,11 @@ private fun DeckPickerDialog(
 }
 
 @Composable
-private fun CardDetailContent(card: YgoCard, modifier: Modifier = Modifier) {
+private fun CardDetailContent(
+    card: YgoCard, 
+    onFilterClick: (String?, String?, String?, String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
     var currentImageIndex by remember(card.id) { mutableIntStateOf(0) }
     val images = card.cardImages
 
@@ -227,6 +232,7 @@ private fun CardDetailContent(card: YgoCard, modifier: Modifier = Modifier) {
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // ... Card image ...
         // Card image with arrows
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -283,12 +289,25 @@ private fun CardDetailContent(card: YgoCard, modifier: Modifier = Modifier) {
 
         // Type + Race badge row
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SuggestionChip(onClick = {}, label = { Text(card.type) })
-            SuggestionChip(onClick = {}, label = { Text(card.race) })
-            card.attribute?.let { SuggestionChip(onClick = {}, label = { Text(it) }) }
+            SuggestionChip(
+                onClick = { onFilterClick(card.type, null, null, null) }, 
+                label = { Text(card.type) }
+            )
+            SuggestionChip(
+                onClick = { onFilterClick(null, card.race, null, null) }, 
+                label = { Text(card.race) }
+            )
+            card.attribute?.let { attr ->
+                SuggestionChip(
+                    onClick = { onFilterClick(null, null, attr, null) }, 
+                    label = { Text(attr) }
+                )
+            }
         }
 
         Spacer(Modifier.height(8.dp))
+
+        // Stats row ...
 
         // Stats row (ATK/DEF or Level)
         if (card.atk != null || card.def != null || card.level != null) {
@@ -304,13 +323,18 @@ private fun CardDetailContent(card: YgoCard, modifier: Modifier = Modifier) {
             }
         }
 
-        card.archetype?.let {
-            Text(
-                text = "${stringResource(R.string.card_archetype)}: $it",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+        card.archetype?.let { arch ->
+            TextButton(
+                onClick = { onFilterClick(null, null, null, arch) },
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Text(
+                    text = "${stringResource(R.string.card_archetype)}: $arch",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
 
         Spacer(Modifier.height(12.dp))

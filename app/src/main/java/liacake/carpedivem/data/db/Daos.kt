@@ -11,17 +11,19 @@ interface CardDao {
     @Query("""
         SELECT * FROM cached_cards 
         WHERE name LIKE '%' || :query || '%'
-        AND (:type IS NULL OR type = :type)
-        AND (:race IS NULL OR race = :race)
-        AND (:attribute IS NULL OR attribute = :attribute)
+        AND (:types IS NULL OR type IN (:types))
+        AND (:races IS NULL OR race IN (:races))
+        AND (:attributes IS NULL OR attribute IN (:attributes))
+        AND (:archetype IS NULL OR archetype = :archetype)
         AND (:level IS NULL OR level = :level)
         ORDER BY name ASC
     """)
     fun searchCards(
         query: String,
-        type: String? = null,
-        race: String? = null,
-        attribute: String? = null,
+        types: List<String>? = null,
+        races: List<String>? = null,
+        attributes: List<String>? = null,
+        archetype: String? = null,
         level: Int? = null
     ): Flow<List<CachedCardEntity>>
 
