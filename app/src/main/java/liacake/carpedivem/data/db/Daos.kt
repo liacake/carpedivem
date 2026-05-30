@@ -10,22 +10,32 @@ interface CardDao {
 
     @Query("""
         SELECT * FROM cached_cards 
-        WHERE name LIKE '%' || :query || '%'
+        WHERE (name LIKE '%' || :query || '%' OR :query = '')
+        AND (
+            :category IS NULL OR
+            (:category = 'Monster' AND type NOT LIKE '%Spell%' AND type NOT LIKE '%Trap%' AND type NOT LIKE '%Skill%' AND type NOT LIKE '%Token%') OR
+            (:category = 'Spell' AND type = 'Spell Card') OR
+            (:category = 'Trap' AND type = 'Trap Card')
+        )
         AND (:types IS NULL OR type IN (:types))
         AND (:races IS NULL OR race IN (:races))
         AND (:attributes IS NULL OR attribute IN (:attributes))
         AND (:archetype IS NULL OR archetype = :archetype)
-        AND (:level IS NULL OR level = :level)
+        AND (:level IS NULL OR level = :level OR linkVal = :level)
         ORDER BY name ASC
     """)
     fun searchCards(
         query: String,
+        category: String? = null,
         types: List<String>? = null,
         races: List<String>? = null,
         attributes: List<String>? = null,
         archetype: String? = null,
         level: Int? = null
     ): Flow<List<CachedCardEntity>>
+
+    @Query("SELECT DISTINCT archetype FROM cached_cards WHERE archetype IS NOT NULL ORDER BY archetype ASC")
+    suspend fun getUniqueArchetypes(): List<String>
 
     @Query("SELECT * FROM cached_cards WHERE id = :id LIMIT 1")
     suspend fun getCardById(id: Long): CachedCardEntity?

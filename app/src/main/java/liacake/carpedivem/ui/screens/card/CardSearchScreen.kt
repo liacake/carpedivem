@@ -13,11 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,10 +27,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import liacake.carpedivem.R
 import liacake.carpedivem.data.model.YgoCard
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.ViewList
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,9 +109,10 @@ fun CardSearchScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
 
-            val noSearchActive = state.query.isBlank() && state.types.isEmpty() && 
-                               state.races.isEmpty() && state.attributes.isEmpty() && 
-                               state.archetype == null && state.level == null
+            val noSearchActive = state.query.isBlank() && state.category == null && 
+                               state.types.isEmpty() && state.races.isEmpty() && 
+                               state.attributes.isEmpty() && state.archetype == null && 
+                               state.level == null
 
             when {
                 state.isLoading -> {
@@ -211,6 +210,7 @@ fun CardSearchScreen(
         FilterSheet(
             state = state,
             onDismiss = { showFilterSheet = false },
+            onCategoryChange = viewModel::onCategoryChange,
             onToggleType = viewModel::toggleType,
             onToggleRace = viewModel::toggleRace,
             onToggleAttribute = viewModel::toggleAttribute,
@@ -290,11 +290,12 @@ private fun FilterChipsRow(
     modifier: Modifier = Modifier
 ) {
     val activeFilters = mutableListOf<String>()
+    state.category?.let { activeFilters.add(it) }
     activeFilters.addAll(state.types)
     activeFilters.addAll(state.races)
     activeFilters.addAll(state.attributes)
     state.archetype?.let { activeFilters.add(it) }
-    state.level?.let { activeFilters.add("Level $it") }
+    state.level?.let { activeFilters.add("Lvl/Rnk/Link $it") }
 
     if (activeFilters.isNotEmpty()) {
         Row(
@@ -329,6 +330,7 @@ private fun FilterChipsRow(
 private fun FilterSheet(
     state: CardSearchUiState,
     onDismiss: () -> Unit,
+    onCategoryChange: (String?) -> Unit,
     onToggleType: (String) -> Unit,
     onToggleRace: (String) -> Unit,
     onToggleAttribute: (String) -> Unit,
@@ -336,15 +338,25 @@ private fun FilterSheet(
     onLevelChange: (Int?) -> Unit,
     onClearAll: () -> Unit,
 ) {
-    val commonTypes = listOf(
-        "Normal Monster", "Effect Monster", "Spell Card", "Trap Card", 
-        "Fusion Monster", "Synchro Monster", "XYZ Monster", "Link Monster", 
-        "Ritual Monster", "Pendulum Effect Monster"
-    )
-    val commonRaces = listOf(
-        "Warrior", "Spellcaster", "Dragon", "Zombie", "Fiend", 
-        "Machine", "Cyberse", "Beast", "Beast-Warrior", "Wyrm"
-    )
+    var showArchetypeDialog by remember { mutableStateOf(false) }
+
+    val monsterRaces = remember {
+        listOf(
+            "Warrior", "Spellcaster", "Dragon", "Zombie", "Fiend", 
+            "Machine", "Cyberse", "Beast", "Beast-Warrior", "Wyrm",
+            "Psychic", "Insect", "Plant", "Rock", "Fairy", "Fish",
+            "Sea Serpent", "Aqua", "Pyro", "Thunder", "Reptile",
+            "Winged Beast", "Dinosaur", "Divine-Beast"
+        )
+    }
+    val monsterMechanics = remember {
+        listOf(
+            "Normal Monster", "Effect Monster", "Fusion Monster", "Synchro Monster", 
+            "XYZ Monster", "Link Monster", "Ritual Monster", "Pendulum Effect Monster"
+        )
+    }
+    val spellSubtypes = remember { listOf("Normal", "Quick-Play", "Continuous", "Equip", "Field", "Ritual") }
+    val trapSubtypes = remember { listOf("Normal", "Continuous", "Counter") }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -359,51 +371,62 @@ private fun FilterSheet(
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
-            // Archetype search
-            OutlinedTextField(
-                value = state.archetype ?: "",
-                onValueChange = { onArchetypeChange(if (it.isBlank()) null else it) },
-                label = { Text("Archetype") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                trailingIcon = {
+            // Category Dropdown (Broad Type)
+            FilterDropdown(
+                label = "Category",
+                selected = state.category,
+                options = listOf("Monster", "Spell", "Trap"),
+                onSelect = onCategoryChange
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            // Archetype selection
+            OutlinedCard(
+                onClick = { showArchetypeDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = state.archetype ?: "Select Archetype",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
                     if (state.archetype != null) {
                         IconButton(onClick = { onArchetypeChange(null) }) {
                             Icon(Icons.Default.Clear, contentDescription = null)
                         }
                     }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
-            )
+            }
 
             Spacer(Modifier.height(16.dp))
 
-            FilterGroup(
-                label = "Type",
-                options = commonTypes,
-                selected = state.types,
-                onToggle = onToggleType
-            )
-
-            FilterGroup(
-                label = "Race",
-                options = commonRaces,
-                selected = state.races,
-                onToggle = onToggleRace
-            )
-
-            FilterGroup(
-                label = "Attribute",
-                options = listOf("LIGHT", "DARK", "WATER", "FIRE", "EARTH", "WIND", "DIVINE"),
-                selected = state.attributes,
-                onToggle = onToggleAttribute
-            )
-
-            FilterDropdown(
-                label = stringResource(R.string.filter_level),
-                selected = state.level?.toString(),
-                options = (1..12).map { it.toString() },
-                onSelect = { onLevelChange(it?.toIntOrNull()) }
-            )
+            // Conditional Filters based on Category
+            when (state.category) {
+                "Monster" -> {
+                    FilterGroup(label = "Mechanics", options = monsterMechanics, selected = state.types, onToggle = onToggleType)
+                    FilterGroup(label = "Race", options = monsterRaces, selected = state.races, onToggle = onToggleRace)
+                    FilterGroup(label = "Attribute", options = listOf("LIGHT", "DARK", "WATER", "FIRE", "EARTH", "WIND", "DIVINE"), selected = state.attributes, onToggle = onToggleAttribute)
+                    
+                    FilterDropdown(
+                        label = "Level / Rank / Link rating",
+                        selected = state.level?.toString(),
+                        options = (1..12).map { it.toString() },
+                        onSelect = { onLevelChange(it?.toIntOrNull()) }
+                    )
+                }
+                "Spell" -> {
+                    FilterGroup(label = "Spell Type", options = spellSubtypes, selected = state.races, onToggle = onToggleRace)
+                }
+                "Trap" -> {
+                    FilterGroup(label = "Trap Type", options = trapSubtypes, selected = state.races, onToggle = onToggleRace)
+                }
+            }
 
             Spacer(Modifier.height(24.dp))
 
@@ -416,6 +439,89 @@ private fun FilterSheet(
                 }
             }
             Spacer(Modifier.height(32.dp))
+        }
+    }
+
+    if (showArchetypeDialog) {
+        ArchetypeSelectionDialog(
+            archetypes = state.archetypeList,
+            onDismiss = { showArchetypeDialog = false },
+            onSelect = { 
+                onArchetypeChange(it)
+                showArchetypeDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun ArchetypeSelectionDialog(
+    archetypes: List<String>,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredList = remember(searchQuery, archetypes) {
+        if (searchQuery.isBlank()) archetypes
+        else archetypes.filter { it.contains(searchQuery, ignoreCase = true) }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.8f)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Select Archetype",
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Filter archetypes...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(filteredList) { archetype ->
+                        Surface(
+                            onClick = { onSelect(archetype) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        ) {
+                            Text(
+                                text = archetype,
+                                modifier = Modifier.padding(16.dp),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                }
+            }
         }
     }
 }
@@ -462,7 +568,7 @@ private fun FilterDropdown(
             onExpandedChange = { expanded = it }
         ) {
             OutlinedTextField(
-                value = selected ?: stringResource(R.string.filter_all),
+                value = selected ?: "All",
                 onValueChange = {},
                 readOnly = true,
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
@@ -476,7 +582,7 @@ private fun FilterDropdown(
                 onDismissRequest = { expanded = false }
             ) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.filter_all)) },
+                    text = { Text("All") },
                     onClick = {
                         onSelect(null)
                         expanded = false
