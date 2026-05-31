@@ -207,6 +207,8 @@ fun CardSearchScreen(
             onToggleAttribute = viewModel::toggleAttribute,
             onArchetypeChange = viewModel::onArchetypeChange,
             onLevelChange = viewModel::onLevelChange,
+            onSortFieldChange = viewModel::onSortFieldChange,
+            onSortOrderChange = viewModel::onSortOrderChange,
             onClearAll = viewModel::clearFilters
         )
     }
@@ -225,6 +227,10 @@ private fun FilterChipsRow(
     activeFilters.addAll(state.attributes)
     state.archetype?.let { activeFilters.add(it) }
     state.level?.let { activeFilters.add("Lvl/Rnk/Link $it") }
+    if (state.sortField != SortField.NAME || state.sortOrder != SortOrder.ASC) {
+        val dir = if (state.sortOrder == SortOrder.ASC) "↑" else "↓"
+        activeFilters.add("${state.sortField.name.lowercase().replaceFirstChar { it.uppercase() }} $dir")
+    }
 
     if (activeFilters.isNotEmpty()) {
         Row(
@@ -265,6 +271,8 @@ private fun FilterSheet(
     onToggleAttribute: (String) -> Unit,
     onArchetypeChange: (String?) -> Unit,
     onLevelChange: (Int?) -> Unit,
+    onSortFieldChange: (SortField) -> Unit,
+    onSortOrderChange: (SortOrder) -> Unit,
     onClearAll: () -> Unit,
 ) {
     var showArchetypeDialog by remember { mutableStateOf(false) }
@@ -291,6 +299,14 @@ private fun FilterSheet(
     }
     val spellSubtypes = remember { listOf("Normal", "Quick-Play", "Continuous", "Equip", "Field", "Ritual") }
     val trapSubtypes = remember { listOf("Normal", "Continuous", "Counter") }
+
+    // Sort fields available per category
+    val sortFields: List<SortField> = remember(state.category) {
+        if (state.category == "Monster")
+            listOf(SortField.NAME, SortField.ATK, SortField.DEF, SortField.LEVEL)
+        else
+            listOf(SortField.NAME)
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -321,6 +337,51 @@ private fun FilterSheet(
             }
 
             Spacer(Modifier.height(16.dp))
+
+            // Sort controls
+            Text(text = "Sort by", style = MaterialTheme.typography.labelMedium)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                sortFields.forEach { field ->
+                    FilterChip(
+                        selected = state.sortField == field,
+                        onClick = { onSortFieldChange(field) },
+                        label = {
+                            Text(
+                                when (field) {
+                                    SortField.NAME  -> "Name"
+                                    SortField.ATK   -> "ATK"
+                                    SortField.DEF   -> "DEF"
+                                    SortField.LEVEL -> "Level"
+                                }
+                            )
+                        }
+                    )
+                }
+                // ASC / DESC toggle – only meaningful for non-Name fields
+                if (state.sortField != SortField.NAME) {
+                    Spacer(Modifier.weight(1f))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        listOf(SortOrder.ASC to "↑ Asc", SortOrder.DESC to "↓ Desc").forEach { (order, label) ->
+                            FilterChip(
+                                selected = state.sortOrder == order,
+                                onClick = { onSortOrderChange(order) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
 
             // Archetype selection
             OutlinedCard(
