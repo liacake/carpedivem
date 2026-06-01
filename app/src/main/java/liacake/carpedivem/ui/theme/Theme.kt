@@ -6,7 +6,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -27,35 +26,20 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = Color(0xFFF0E6CC),
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF6B5000),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFEDD087),
-    onPrimaryContainer = Color(0xFF211600),
-    secondary = Color(0xFF9A4522),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFFFDBCF),
-    onSecondaryContainer = Color(0xFF3A0B00),
-    tertiary = Color(0xFF0277BD),
-    background = Color(0xFFFFF8EC),
-    surface = Color(0xFFFFF8EC),
-    onBackground = Color(0xFF1C1200),
-    onSurface = Color(0xFF1C1200),
-)
-
 @Composable
 fun YgoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    val useDynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        useDynamic -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+        else -> DarkColorScheme // Force dark if custom theme is chosen or SDK < 31
     }
 
     MaterialTheme(
