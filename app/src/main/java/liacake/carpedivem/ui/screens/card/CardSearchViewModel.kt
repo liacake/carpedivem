@@ -247,8 +247,7 @@ class CardSearchViewModel @Inject constructor(
     }
 }
 
-// ── Sort helper ───────────────────────────────────────────────────────────────
-
+// sort helpers for different types
 private fun List<YgoCard>.sorted(field: SortField, order: SortOrder): List<YgoCard> {
     val comparator: Comparator<YgoCard> = when (field) {
         SortField.NAME  -> compareBy { it.name }

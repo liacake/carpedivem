@@ -3,12 +3,8 @@ package liacake.carpedivem.data.db
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
-// ── Card Cache DAO ─────────────────────────────────────────────────────────────
-
 @Dao
 interface CardDao {
-
-    // ── Base queries (no IN-list filters) ────────────────────────────────────
 
     @Query("""
         SELECT * FROM cached_cards
@@ -150,8 +146,6 @@ interface CardDao {
         archetype: String?, level: Int?
     ): Flow<List<CachedCardEntity>>
 
-    // ── Public dispatcher ────────────────────────────────────────────────────
-
     fun searchCards(
         query: String,
         category: String? = null,
@@ -200,8 +194,6 @@ interface CardDao {
     suspend fun clear()
 }
 
-// ── Deck DAO ───────────────────────────────────────────────────────────────────
-
 @Dao
 interface DeckDao {
 
@@ -219,8 +211,6 @@ interface DeckDao {
 
     @Delete
     suspend fun deleteDeck(deck: DeckEntity)
-
-    // ── Deck Cards ──────────────────────────────────────────────────────────────
 
     @Query("SELECT * FROM deck_cards WHERE deckId = :deckId")
     fun getDeckCards(deckId: Long): Flow<List<DeckCardEntity>>

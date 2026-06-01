@@ -28,8 +28,6 @@ import androidx.compose.ui.unit.sp
 import liacake.carpedivem.R
 import kotlin.random.Random
 
-// ── Top-level Tools screen with tab navigation ─────────────────────────────────
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsScreen() {
@@ -80,8 +78,7 @@ fun ToolsScreen() {
     }
 }
 
-// ── Life Point Calculator ──────────────────────────────────────────────────────
-
+// LP calculator
 @Composable
 fun LifePointCalculator() {
     var p1Lp by remember { mutableIntStateOf(8000) }
@@ -176,8 +173,7 @@ private fun PlayerLpCard(
     }
 }
 
-// ── Dice Roller ────────────────────────────────────────────────────────────────
-
+// Die roll
 @Composable
 fun DiceRoller() {
     var result by remember { mutableStateOf<Int?>(null) }
@@ -233,7 +229,8 @@ fun DiceRoller() {
     }
 }
 
-// ── Counters ───────────────────────────────────────────────────────────────────
+// Counters
+// TODO: Get a list of all existing counters, and give suggestions
 
 data class Counter(val id: Int, val name: String, val value: Int)
 
@@ -318,7 +315,7 @@ private fun CounterRow(
     }
 }
 
-// ── Coin Flipper ───────────────────────────────────────────────────────────────
+// Coin flipper
 
 @Composable
 fun CoinFlipper() {

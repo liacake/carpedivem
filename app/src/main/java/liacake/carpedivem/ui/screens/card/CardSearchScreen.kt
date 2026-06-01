@@ -279,7 +279,7 @@ private fun FilterSheet(
 
     val monsterRaces = remember {
         listOf(
-            "Aqua", "Beast", "Beast-Warrior", "Creator-God", "Cyberse", "Dinosaur", 
+            "Aqua", "Beast", "Beast-Warrior", "Cyberse", "Dinosaur",
             "Divine-Beast", "Dragon", "Fairy", "Fiend", "Fish", "Insect", 
             "Machine", "Plant", "Psychic", "Pyro", "Reptile", "Rock", 
             "Sea Serpent", "Spellcaster", "Thunder", "Warrior", "Winged Beast", 

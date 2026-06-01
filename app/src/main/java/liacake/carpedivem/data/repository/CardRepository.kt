@@ -21,7 +21,8 @@ class CardRepository @Inject constructor(
     private val dao: CardDao,
 ) {
 
-    /** Search cached cards. Always returns from DB; call [syncAllCards] to warm cache. */
+    /** Search cached cards. Always returns from DB;
+     * call [syncAllCards] to warm cache. */
     fun searchCards(
         query: String,
         category: String? = null,
@@ -72,8 +73,6 @@ class CardRepository @Inject constructor(
 
     suspend fun cachedCardCount(): Int = dao.count()
 }
-
-// ── Mappers ───────────────────────────────────────────────────────────────────
 
 fun YgoCard.toEntity() = CachedCardEntity(
     id = id,

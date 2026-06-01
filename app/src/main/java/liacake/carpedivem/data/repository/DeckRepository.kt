@@ -27,12 +27,13 @@ class DeckRepository @Inject constructor(
     suspend fun createDeck(name: String): Long =
         dao.insertDeck(DeckEntity(name = name))
 
+    // TODO: implement renaming decks
     suspend fun renameDeck(deck: DeckEntity, newName: String) =
         dao.updateDeck(deck.copy(name = newName, updatedAt = System.currentTimeMillis()))
 
     suspend fun deleteDeck(deck: DeckEntity) = dao.deleteDeck(deck)
 
-    /** Add a card to a zone, respecting copy limits (3 total across all zones). */
+    //  Add card respecting the yugioh max 3 copies
     suspend fun addCard(deckId: Long, cardId: Long, zone: String, quantity: Int = 1): Boolean {
         val existingInZone = dao.getDeckCard(deckId, cardId, zone)
         
@@ -54,7 +55,7 @@ class DeckRepository @Inject constructor(
         if (newQuantity <= 0) {
             dao.deleteDeckCard(deckCard)
         } else if (newQuantity <= 3) {
-            // Check total copies across other zones if we are increasing
+            // Check total copies across other zones if we are adding more copies
             val otherZonesCopies = dao.getDeckCards(deckCard.deckId).first()
                 .filter { it.cardId == deckCard.cardId && it.zone != deckCard.zone }
                 .sumOf { it.quantity }
@@ -89,10 +90,20 @@ class DeckRepository @Inject constructor(
         return deckId
     }
 
-    // ── YDK Export ─────────────────────────────────────────────────────────────
+    /*
+    YDK export/parse
+
+    YDK is a format used by many unofficial yugioh simulators and tools,
+    it's a text file with every line being a card ID.
+    lines starting with # are comments, but they usually also help differentiate
+    between a card being in main vs extra deck. Line `!side` divides the "main" deck
+    and the side deck (which is used to swap out cards from main/extra and side before games
+    2 and 3 in best of 3 tournaments).
+    */
+
 
     /**
-     * Produces a YDK-format string:
+     * This produces a YDK-format string:
      * #main\n<card ids>\n#extra\n<card ids>\n!side\n<card ids>
      */
     fun exportToYdk(main: List<DeckCardEntity>, extra: List<DeckCardEntity>, side: List<DeckCardEntity>): String {
@@ -109,6 +120,11 @@ class DeckRepository @Inject constructor(
     /**
      * Parses a YDK string and returns (mainIds, extraIds, sideIds).
      * Each id appears once per copy.
+     *
+     * Btw we rely on the correctness of the YDK file when it comes to
+     * destinnguishing cards between main/extra deck.
+     * This will mostly always be correct but I should:
+     * TODO: Make it verify if cards are in the main or extra deck manually
      */
     fun parseYdk(ydk: String): Triple<List<Long>, List<Long>, List<Long>> {
         val main = mutableListOf<Long>()

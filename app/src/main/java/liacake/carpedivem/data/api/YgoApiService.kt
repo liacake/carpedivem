@@ -6,10 +6,7 @@ import retrofit2.http.Query
 
 interface YgoApiService {
 
-    /**
-     * Search or list cards.
-     * Leaving [name] null and [num]/[offset] set allows paginated full-db pulls.
-     */
+    // lists cards
     @GET("cardinfo.php")
     suspend fun getCards(
         @Query("name") name: String? = null,
@@ -24,11 +21,14 @@ interface YgoApiService {
         @Query("offset") offset: Int? = null,
     ): CardApiResponse
 
-    /** Fetch every card — used for offline caching. */
+    /* later on I changed the approach to pull all cards from the database,
+    the YGOPRODeck API strongly encourages that as well (to limit the amount of API calls)
+     */
+
     @GET("cardinfo.php")
     suspend fun getAllCards(): CardApiResponse
 
-    /** Fetch a single card by exact ID */
+    // get details of a specific card
     @GET("cardinfo.php")
     suspend fun getCardById(
         @Query("id") id: Long,

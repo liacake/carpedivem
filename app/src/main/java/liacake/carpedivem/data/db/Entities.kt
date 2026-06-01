@@ -12,9 +12,6 @@ import liacake.carpedivem.data.model.BanlistInfo
 import liacake.carpedivem.data.model.CardImage
 import liacake.carpedivem.data.model.CardPrice
 import liacake.carpedivem.data.model.CardSet
-
-// ── Converters ────────────────────────────────────────────────────────────────
-
 class Converters {
     private val gson = Gson()
 
@@ -43,8 +40,6 @@ class Converters {
 
     @TypeConverter fun toBanlistInfo(info: BanlistInfo?): String? = info?.let { gson.toJson(it) }
 }
-
-// ── Entities ──────────────────────────────────────────────────────────────────
 
 @Entity(tableName = "cached_cards")
 @TypeConverters(Converters::class)
@@ -94,6 +89,5 @@ data class DeckCardEntity(
     val deckId: Long,
     val cardId: Long,
     val quantity: Int = 1,
-    /** "main", "extra", or "side" */
-    val zone: String = "main",
+    val zone: String = "main", // main, extra and side
 )
