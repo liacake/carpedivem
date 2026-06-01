@@ -1,5 +1,7 @@
 package liacake.carpedivem.ui.screens.deck
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,12 +15,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -45,9 +50,35 @@ fun DeckEditorScreen(
     val state by viewModel.uiState.collectAsState()
     var showClearConfirm by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
     var isGridView by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     LaunchedEffect(deckId) { viewModel.loadDeck(deckId) }
+
+    // File pickers
+    val createDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        uri?.let {
+            val ydk = state.ydkExport ?: return@let
+            context.contentResolver.openOutputStream(it)?.use { stream ->
+                stream.write(ydk.toByteArray())
+            }
+        }
+    }
+
+    val openDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri ->
+        uri?.let {
+            context.contentResolver.openInputStream(it)?.use { stream ->
+                val ydk = stream.bufferedReader().readText()
+                viewModel.importYdk(ydk)
+                showImportDialog = false
+            }
+        }
+    }
 
     // YDK export dialog
     state.ydkExport?.let { ydk ->
@@ -61,7 +92,20 @@ fun DeckEditorScreen(
             },
             confirmButton = {
                 TextButton(onClick = viewModel::clearYdkExport) { Text(stringResource(R.string.close)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { createDocumentLauncher.launch("${state.deck?.name ?: "deck"}.ydk") }) {
+                    Text("Save to File")
+                }
             }
+        )
+    }
+
+    if (showImportDialog) {
+        YdkImportDialog(
+            onImport = { viewModel.importYdk(it) },
+            onFilePick = { openDocumentLauncher.launch("*/*") }, // YDK is usually text
+            onDismiss = { showImportDialog = false }
         )
     }
 
@@ -122,8 +166,11 @@ fun DeckEditorScreen(
                     IconButton(onClick = { showClearConfirm = true }) {
                         Icon(Icons.Default.DeleteSweep, contentDescription = "Clear Deck")
                     }
+                    IconButton(onClick = { showImportDialog = true }) {
+                        Icon(Icons.Default.Download, contentDescription = "Import YDK")
+                    }
                     IconButton(onClick = viewModel::exportYdk) {
-                        Icon(Icons.Default.IosShare, contentDescription = stringResource(R.string.deck_export_ydk))
+                        Icon(Icons.Default.Upload, contentDescription = stringResource(R.string.deck_export_ydk))
                     }
                 }
             )
@@ -404,6 +451,45 @@ private fun RenameDeckDialog(
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.cancel))
             }
+        }
+    )
+}
+
+@Composable
+private fun YdkImportDialog(
+    onImport: (String) -> Unit,
+    onFilePick: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Import YDK") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("YDK Data") },
+                    placeholder = { Text("#main\n12345678\n...") },
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 8
+                )
+                Button(onClick = onFilePick, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Download, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Load from File")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onImport(text); onDismiss() },
+                enabled = text.isNotBlank()
+            ) { Text("Import") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
 }

@@ -1,15 +1,19 @@
 package liacake.carpedivem.ui.screens.deck
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -26,6 +30,18 @@ fun DeckListScreen(
     viewModel: DeckListViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    var externalYdk by remember { mutableStateOf<String?>(null) }
+
+    val openDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri ->
+        uri?.let {
+            context.contentResolver.openInputStream(it)?.use { stream ->
+                externalYdk = stream.bufferedReader().readText()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -73,11 +89,17 @@ fun DeckListScreen(
 
     if (state.showCreateDialog) {
         CreateDeckDialog(
+            initialYdk = externalYdk ?: "",
             onConfirm = { name, ydk -> 
                 if (ydk.isBlank()) viewModel.createDeck(name, onDeckClick)
                 else viewModel.importDeck(name, ydk, onDeckClick)
+                externalYdk = null
             },
-            onDismiss = viewModel::dismissCreateDialog,
+            onFilePick = { openDocumentLauncher.launch("*/*") },
+            onDismiss = { 
+                viewModel.dismissCreateDialog()
+                externalYdk = null
+            },
         )
     }
 }
@@ -142,11 +164,19 @@ private fun DeckItem(
 
 @Composable
 private fun CreateDeckDialog(
+    initialYdk: String,
     onConfirm: (String, String) -> Unit,
+    onFilePick: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
-    var ydk by remember { mutableStateOf("") }
+    var ydk by remember { mutableStateOf(initialYdk) }
+
+    LaunchedEffect(initialYdk) {
+        if (initialYdk.isNotEmpty()) {
+            ydk = initialYdk
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -169,6 +199,12 @@ private fun CreateDeckDialog(
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 5
                 )
+
+                Button(onClick = onFilePick, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Download, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Load from File")
+                }
             }
         },
         confirmButton = {

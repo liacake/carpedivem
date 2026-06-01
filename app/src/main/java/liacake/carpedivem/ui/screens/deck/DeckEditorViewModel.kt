@@ -113,6 +113,14 @@ class DeckEditorViewModel @Inject constructor(
         }
     }
 
+    fun importYdk(ydk: String) {
+        val id = _deckId.value ?: return
+        if (ydk.isBlank()) return
+        viewModelScope.launch {
+            deckRepository.replaceDeckWithYdk(id, ydk.trim())
+        }
+    }
+
     fun exportYdk() {
         val state = uiState.value
         val ydk = deckRepository.exportToYdk(

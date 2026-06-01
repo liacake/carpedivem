@@ -71,6 +71,12 @@ class DeckRepository @Inject constructor(
 
     suspend fun importYdk(name: String, ydk: String): Long {
         val deckId = createDeck(name)
+        replaceDeckWithYdk(deckId, ydk)
+        return deckId
+    }
+
+    suspend fun replaceDeckWithYdk(deckId: Long, ydk: String) {
+        clearDeck(deckId)
         val (main, extra, side) = parseYdk(ydk)
         
         val entities = mutableListOf<DeckCardEntity>()
@@ -86,7 +92,6 @@ class DeckRepository @Inject constructor(
         addToList(side, "side")
         
         entities.forEach { dao.insertDeckCard(it) }
-        return deckId
     }
 
     /*
