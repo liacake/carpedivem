@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Remove
@@ -44,6 +45,7 @@ fun DeckEditorScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var showClearConfirm by remember { mutableStateOf(false) }
+    var showRenameDialog by remember { mutableStateOf(false) }
     var isGridView by remember { mutableStateOf(false) }
 
     LaunchedEffect(deckId) { viewModel.loadDeck(deckId) }
@@ -81,6 +83,17 @@ fun DeckEditorScreen(
         )
     }
 
+    if (showRenameDialog) {
+        RenameDeckDialog(
+            currentName = state.deck?.name ?: "",
+            onConfirm = { 
+                viewModel.renameDeck(it)
+                showRenameDialog = false
+            },
+            onDismiss = { showRenameDialog = false }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -91,6 +104,9 @@ fun DeckEditorScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showRenameDialog = true }) {
+                        Icon(Icons.Default.Edit, contentDescription = "Rename Deck")
+                    }
                     IconButton(onClick = viewModel::toggleSort) {
                         Icon(
                             Icons.Default.Sort,
@@ -364,6 +380,38 @@ private fun getCardBackgroundColor(frameType: String): Color {
 }
 
 // Needed for the SelectionContainer import
+@Composable
+private fun RenameDeckDialog(
+    currentName: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember { mutableStateOf(currentName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rename Deck") },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(R.string.deck_name_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank() && name != currentName) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
 @Composable
 private fun SelectionContainer(content: @Composable () -> Unit) {
     androidx.compose.foundation.text.selection.SelectionContainer(content = content)

@@ -27,7 +27,6 @@ class DeckRepository @Inject constructor(
     suspend fun createDeck(name: String): Long =
         dao.insertDeck(DeckEntity(name = name))
 
-    // TODO: implement renaming decks
     suspend fun renameDeck(deck: DeckEntity, newName: String) =
         dao.updateDeck(deck.copy(name = newName, updatedAt = System.currentTimeMillis()))
 

@@ -105,6 +105,14 @@ class DeckEditorViewModel @Inject constructor(
         }
     }
 
+    fun renameDeck(newName: String) {
+        val deck = uiState.value.deck ?: return
+        if (newName.isBlank() || newName == deck.name) return
+        viewModelScope.launch {
+            deckRepository.renameDeck(deck, newName.trim())
+        }
+    }
+
     fun exportYdk() {
         val state = uiState.value
         val ydk = deckRepository.exportToYdk(
