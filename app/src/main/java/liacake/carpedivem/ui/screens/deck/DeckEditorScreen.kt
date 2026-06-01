@@ -39,7 +39,6 @@ import liacake.carpedivem.data.model.YgoCard
 fun DeckEditorScreen(
     deckId: Long,
     onBack: () -> Unit,
-    onSearchCard: () -> Unit,
     onCardClick: (Long) -> Unit,
     viewModel: DeckEditorViewModel = hiltViewModel(),
 ) {
@@ -125,9 +124,6 @@ fun DeckEditorScreen(
                     }
                     IconButton(onClick = viewModel::exportYdk) {
                         Icon(Icons.Default.IosShare, contentDescription = stringResource(R.string.deck_export_ydk))
-                    }
-                    IconButton(onClick = onSearchCard) {
-                        Icon(Icons.Default.Search, contentDescription = stringResource(R.string.nav_cards))
                     }
                 }
             )

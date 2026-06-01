@@ -161,7 +161,6 @@ fun YgoNavHost(
                     DeckEditorScreen(
                         deckId = deckId,
                         onBack = { navController.popBackStack() },
-                        onSearchCard = { navController.navigate(Screen.CardSearch.route) },
                         onCardClick = { cardId ->
                             navController.navigate(Screen.CardDetail.createRoute(cardId))
                         }
