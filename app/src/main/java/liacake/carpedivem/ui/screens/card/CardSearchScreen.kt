@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -698,8 +699,9 @@ private fun CardGridItem(
 ) {
     Card(
         modifier = Modifier
-            .aspectRatio(0.71f)
+            .aspectRatio(0.68f)
             .clickable(onClick = onClick),
+        shape = RoundedCornerShape(2.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         val imageUrl = card.cardImages.firstOrNull()?.imageUrlSmall
