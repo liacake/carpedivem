@@ -3,16 +3,22 @@
 Yu-Gi-Oh! card browser and Deck maker for android, with some tools for dueling and YDK import/export.
 The data (excluding images for now) is fetched from [YGOPRODeck API](https://ygoprodeck.com/api-guide/) so the app works fully offline after a sync.
 
-Demo YDK files to copy to deck editor for testing are put in the `demo/` folder.
+Demo YDK files to import in deck editor for testing are put in the `demo/` folder.
+
+The UI is written in Jetpack Compose so LazyColumns and LazyGrids are used as "equivalents" of RecyclerView which isn't available in Compose.
 
 ---
 
 ## Architecture
 
 The UI of the app is implemented in Jetpack Compose using material3.
+
 UI Navigation: Navigation Compose and ViewModel + StateFlow for state.
+
 Local database (API Cache + Decks): Room persistence library
+
 API Requests: Retrofit + OkHttp
+
 Preferences: DataStore
 
 ## Features
@@ -21,6 +27,7 @@ Preferences: DataStore
 - [x] Full-text search of the YGOPRODeck card database (14 000+ cards)
 - [x] List/grid card browser with card art thumbnails
 - [x] Detailed card view: stats, description, banlist status, set info, prices
+- [ ] Cache all images, and preferably resize them (if there is a cheap way cpu-cycle wise, image conversion with focus on efficiency is very costly) to mitigate some lag stemming from API serving images that are too highres to be used as thumbnails
 
 ### Offline Caching
 - All cards stored in Room via `CachedCardEntity`
@@ -31,7 +38,7 @@ Preferences: DataStore
 - [x] Create, rename, and delete decks
 - [x] Main / Extra / Side deck zones with TCG max 3 copies enforcement
 - [x] **YDK export** — compatible with EDOPro, YGO Omega, etc.
-- [x] **YDK import** — parse existing `.ydk` files (currently only pasting the ydk contents is supported on deck creation)
+- [x] **YDK import** — parse existing `.ydk` files
 - [ ] Activity to open `.ydk` files directly by intents
 
 ### Tools
